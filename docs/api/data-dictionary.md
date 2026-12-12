@@ -228,10 +228,10 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | id | id | uuid PK | Không |  |
 | subscription_id | subscriptionId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | period_id | periodId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
-| provider_bill_no | providerBillNo | varchar(80) | Không |  |
+| provider_bill_no | providerBillNo | varchar(80) | Không | Unique cùng subscription_id, period_id |
 | amount | amount | numeric(18,2) | Không |  |
 | imported_at | importedAt | timestamptz | Không |  |
-| source_hash | sourceHash | varchar(64) | Không |  |
+| source_hash | sourceHash | varchar(64) | Không | SHA-256 của subscriptionId, periodId, providerBillNo, amount (nối bằng dấu gạch đứng); server ghi |
 
 ## provider → Provider
 
@@ -250,7 +250,7 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | id | id | uuid PK | Không |  |
 | occupancy_id | occupancyId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | provider_id | providerId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
-| customer_code | customerCode | varchar(50) | Không |  |
+| customer_code | customerCode | varchar(50) | Không | Mã in trên hóa đơn; không trùng (bỏ hoa thường, khoảng trắng) cùng provider trong khoảng chồng lấn |
 | valid_from | validFrom | date | Không |  |
 | valid_to | validTo | date | Có |  |
 
@@ -263,7 +263,7 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | period_id | periodId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | created_by | createdBy | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | created_at | createdAt | timestamptz | Không |  |
-| status | status | varchar(20) | Không | DRAFT, CONFIRMED |
+| status | status | varchar(20) | Không | DRAFT, CONFIRMED; unique provider_id, period_id |
 
 ## reconciliation_item → ReconciliationItem
 

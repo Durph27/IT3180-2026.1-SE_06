@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { ROUTES } from '../routes'
 import { STAFF_ROLES } from '../utils/billingUtils'
-import { MoonLogoIcon, ApartmentIcon, BuildingIcon, CalendarIcon, CarIcon, CreditCardIcon, HomeIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
+import { MoonLogoIcon, ApartmentIcon, BuildingIcon, CalendarIcon, CarIcon, CreditCardIcon, HomeIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -40,6 +40,8 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   // Maintenance rounds and voluntary campaigns: money collected per round, not every month.
   const canViewAdhoc = isStaff
     && (hasPermission('maintenance-fund.read') || hasPermission('maintenance-round.read') || hasPermission('campaign.read'))
+  // Pass-through utilities are building-wide: a resident sees their bills as lines of their own invoices.
+  const canViewUtilities = isStaff && hasPermission('provider.read')
   const canManageUsers = hasPermission('user.read')
   const itemProps = { onNavigate }
 
@@ -76,6 +78,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Đợt thu' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
               {canViewFees && <NavItem to={ROUTES.fixedFees} label="Phí định kỳ" icon={ReceiptTaxIcon} {...itemProps} />}
               {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Phí phát sinh" icon={WalletIcon} {...itemProps} />}
+              {canViewUtilities && <NavItem to={ROUTES.utilities} label="Thu hộ" icon={ZapIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
             </div>

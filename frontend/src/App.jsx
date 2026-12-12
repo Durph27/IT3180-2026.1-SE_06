@@ -20,6 +20,7 @@ import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
 import FixedFeesPage from './pages/FixedFeesPage'
+import UtilityPage from './pages/UtilityPage'
 import RoleGuard from './components/RoleGuard'
 import ForbiddenView from './components/ForbiddenView'
 import NotFoundView from './components/NotFoundView'
@@ -40,6 +41,7 @@ const PAGE_TITLES = {
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
   [ROUTES.vehicles]: 'Phương tiện',
   [ROUTES.adhocFees]: 'Phí phát sinh',
+  [ROUTES.utilities]: 'Thu hộ',
   [ROUTES.users]: 'Quản lý tài khoản',
 }
 
@@ -168,6 +170,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
+              <Route path={ROUTES.utilities} element={<UtilityPage onBack={goToOverview} />} />
               <Route path={ROUTES.maintenanceFunds} element={<LegacyMaintenanceRedirect />} />
               {/* Earlier names of the two fee pages. */}
               <Route path="/phi-co-dinh" element={<Navigate to={ROUTES.fixedFees} replace />} />

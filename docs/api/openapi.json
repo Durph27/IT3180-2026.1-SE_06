@@ -6091,7 +6091,7 @@
         },
         "x-permission": "provider.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -6167,7 +6167,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/providers/{id}": {
@@ -6237,7 +6237,7 @@
         },
         "x-permission": "provider.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "patch": {
         "tags": [
@@ -6315,7 +6315,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/service-subscriptions": {
@@ -6408,7 +6408,7 @@
         },
         "x-permission": "subscription.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -6484,7 +6484,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/service-subscriptions/{id}": {
@@ -6554,7 +6554,7 @@
         },
         "x-permission": "subscription.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "patch": {
         "tags": [
@@ -6632,7 +6632,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/utility-bills": {
@@ -6726,7 +6726,7 @@
         },
         "x-permission": "utility-bill.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -6807,7 +6807,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/utility-bills/{id}": {
@@ -6877,7 +6877,7 @@
         },
         "x-permission": "utility-bill.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/utility-bills/import": {
@@ -6951,7 +6951,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/reconciliations": {
@@ -7048,7 +7048,7 @@
         },
         "x-permission": "reconciliation.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -7124,7 +7124,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/reconciliations/{id}": {
@@ -7194,7 +7194,7 @@
         },
         "x-permission": "reconciliation.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/reconciliations/{id}/items/{itemId}": {
@@ -7283,7 +7283,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/reconciliations/{id}/confirm": {
@@ -7356,7 +7356,7 @@
         },
         "x-permission": "reconciliation.confirm",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/notices": {

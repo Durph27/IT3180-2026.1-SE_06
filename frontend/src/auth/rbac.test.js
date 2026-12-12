@@ -46,6 +46,14 @@ const matrix = [
   ['maintenance-fund.read',     0,    1,       1,         0,       0],
   ['maintenance-fund.write',    0,    0,       1,         0,       0],
   ['maintenance-expense.record',0,    0,       1,         0,       0],
+  ['provider.read',             0,    1,       1,         0,       0],
+  ['provider.write',            0,    0,       1,         0,       0],
+  ['subscription.write',        0,    0,       1,         0,       0],
+  ['utility-bill.read',         0,    1,       1,         0,       0],
+  ['utility-bill.write',        0,    0,       1,         0,       0],
+  ['reconciliation.read',       0,    1,       1,         0,       0],
+  ['reconciliation.write',      0,    0,       1,         0,       0],
+  ['reconciliation.confirm',    0,    0,       1,         0,       0],
   ['payment-intent.create',     0,    0,       0,         1,       0],
   ['ticket.write',              0,    0,       0,         1,       0],
   ['user.read',                 1,    1,       0,         0,       0],
@@ -120,11 +128,11 @@ test('building-wide roles read their grants without a household context', () => 
 })
 
 test('ADMIN holds no residence or fee permission; ACCOUNTANT holds no demographic permission', () => {
-  const residenceOrFee = /^(building|apartment|household|occupancy|resident|residence-change|vehicle|fee-type|fee-rate|billing-period|invoice|payment|receipt|report|maintenance-|campaign|contribution)/
+  const residenceOrFee = /^(building|apartment|household|occupancy|resident|residence-change|vehicle|fee-type|fee-rate|billing-period|invoice|payment|receipt|report|maintenance-|campaign|contribution|provider|subscription|utility-bill|reconciliation)/
   assert.deepEqual(ROLE_PERMISSIONS.ADMIN.filter((permission) => residenceOrFee.test(permission)), [])
   assert.deepEqual(ROLE_PERMISSIONS.ACCOUNTANT.filter((permission) => /^(resident|residence-change|vehicle)\./.test(permission)), [])
   assert.ok(ROLE_PERMISSIONS.AUTHORITY.every((permission) => permission.endsWith('.read')))
-  const feeAction = /^(fee-type|fee-rate|billing-period|invoice|payment|receipt|maintenance-|campaign|contribution)[^.]*\.(?!read$)|^report\.export$/
+  const feeAction = /^(fee-type|fee-rate|billing-period|invoice|payment|receipt|maintenance-|campaign|contribution|provider|subscription|utility-bill|reconciliation)[^.]*\.(?!read$)|^report\.export$/
   assert.deepEqual(ROLE_PERMISSIONS.MANAGER.filter((permission) => feeAction.test(permission)), [])
 })
 

@@ -106,6 +106,10 @@ Tất cả path bên dưới có prefix `/api`. Request/response là tên schema
 
 ## Thu hộ
 
+Đã triển khai (3.3.1.2). Nhập lô nguyên tử, lỗi từng dòng trong `details`
+(`bills[i].field`); lập bảng kê đưa mỗi hóa đơn thành một dòng ACTUAL. Đối soát chỉ
+cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát).
+
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/providers` | Danh sách Provider | — | 200 ProviderPage | `provider.read` |

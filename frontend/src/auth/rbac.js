@@ -21,6 +21,9 @@ const finance = [
   'maintenance-round.read', 'maintenance-round.write',
   'maintenance-expense.read', 'maintenance-expense.record', 'campaign.read', 'campaign.write',
   'contribution.read', 'contribution.write',
+  // Pass-through utilities: providers, customer codes, imported bills and settlement with providers.
+  'provider.read', 'provider.write', 'subscription.read', 'subscription.write',
+  'utility-bill.read', 'utility-bill.write', 'reconciliation.read', 'reconciliation.write', 'reconciliation.confirm',
 ]
 const resident = [
   'building.read', 'apartment.read', 'household.read', 'occupancy.read',

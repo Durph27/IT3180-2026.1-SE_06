@@ -17,10 +17,12 @@ import static com.bluemoon.backend.api.ApiException.*;
 public class BillingService {
     private final DomainStore db;
     private final ResourceViews views;
+    private final UtilityService utilities;
 
-    public BillingService(DomainStore db, ResourceViews views) {
+    public BillingService(DomainStore db, ResourceViews views, UtilityService utilities) {
         this.db = db;
         this.views = views;
+        this.utilities = utilities;
     }
 
     public Object execute(String method, String path, Map<String, String> ids, Map<String, Object> b, String ifMatch, Actor actor) {
@@ -73,6 +75,9 @@ public class BillingService {
                 // Maintenance lines were split over the apartments occupied on the old snapshot.
                 if (snapshotMoved)
                     rule(db.where("MaintenanceRound", "periodId", id).isEmpty(), "Tháng này đã có đợt thu bảo trì, không đổi được ngày chốt.");
+                // Imported bills were checked against the customer codes valid on the old snapshot.
+                if (snapshotMoved)
+                    rule(db.where("UtilityBill", "periodId", id).isEmpty(), "Tháng này đã nhập hóa đơn thu hộ, không đổi được ngày chốt.");
             }
             merged.putAll(b);
             validatePeriod(merged);
@@ -294,6 +299,15 @@ public class BillingService {
                 .sorted(Comparator.comparing(f -> text(f, "id")))
                 .toList();
 
+        // Imported utility bills not yet on any invoice line, by the occupancy their customer code belongs to.
+        Map<String, List<Map<String, Object>>> unbilledByOccupancy = new HashMap<>();
+        for (var bill : db.where("UtilityBill", "periodId", periodId)) {
+            if (!db.where("InvoiceLine", "utilityBillId", bill.get("id")).isEmpty()) continue;
+            var sub = db.get("ServiceSubscription", bill.get("subscriptionId"));
+            unbilledByOccupancy.computeIfAbsent(text(sub, "occupancyId"), k -> new ArrayList<>()).add(bill);
+        }
+        Map<String, Map<String, Object>> utilityFees = new HashMap<>();
+
         int createdCount = 0;
         int existingCount = 0;
         List<Map<String, Object>> resultInvoices = new ArrayList<>();
@@ -388,6 +402,14 @@ public class BillingService {
                 }
             }
 
+            var bills = new ArrayList<>(unbilledByOccupancy.getOrDefault(occId, List.of()));
+            bills.sort(Comparator.comparing((Map<String, Object> bill) -> text(bill, "subscriptionId")).thenComparing(bill -> text(bill, "providerBillNo")));
+            for (var bill : bills) {
+                var provider = db.get("Provider", db.get("ServiceSubscription", bill.get("subscriptionId")).get("providerId"));
+                var fee = utilityFees.computeIfAbsent(text(provider, "serviceType"), utilities::utilityFeeType);
+                linesToInsert.add(utilityLine(fee, provider, bill));
+            }
+
             // Avoid creating empty DRAFT invoices that would block issuing the billing period.
             if (isNew && linesToInsert.isEmpty()) continue;
             if (!isNew && existingLines.isEmpty() && linesToInsert.isEmpty()) {
@@ -447,6 +469,21 @@ public class BillingService {
             removed = true;
         }
         return removed;
+    }
+
+    /** One line per imported bill, for exactly the billed amount (UC-45). */
+    private Map<String, Object> utilityLine(Map<String, Object> fee, Map<String, Object> provider, Map<String, Object> bill) {
+        BigDecimal billed = decimal(bill.get("amount"));
+        return map(
+                "feeTypeId", fee.get("id"),
+                "rateId", null,
+                "vehicleId", null,
+                "utilityBillId", bill.get("id"),
+                "description", text(fee, "name") + " – " + text(provider, "name") + " – HĐ " + text(bill, "providerBillNo"),
+                "quantity", "1.000",
+                "unitPrice", money(billed),
+                "amount", amount(BigDecimal.ONE, billed)
+        );
     }
 
     private Map<String, Object> activeRate(String feeId, String vehicleType, LocalDate at) {

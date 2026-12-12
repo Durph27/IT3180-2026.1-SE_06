@@ -2,11 +2,11 @@
 
 Phiên bản `1.1.0-sprint1`, ngày 06/11/2026. Bao phủ 36 thực thể ERD 00–06,
 bao gồm [ERD thanh toán QR/ví](../ERD_Preview/ERD_06.svg), cùng 4 model bảo trì bổ sung.
-**102/149 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
+**119/149 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
 [bàn giao Sprint 1](../sprint-1-hiep.md); OpenAPI đánh dấu `x-implemented` từng thao tác.
 
 - [OpenAPI 3.0.3](openapi.json): schema request/response, header, filter, HTTP và quyền.
-- [146 thao tác](endpoints.md): danh mục theo nhóm.
+- [149 thao tác](endpoints.md): danh mục theo nhóm.
 - [36 thực thể và DTO](data-dictionary.md): đối chiếu đầy đủ cột ERD, kiểu, nullable.
 - [API hệ thống đã triển khai](../api-contract.md#api-hệ-thống-đã-triển-khai).
 
@@ -282,12 +282,28 @@ Nhập JSON tối đa 1000 dòng nguyên tử, lỗi ghi details theo index. Uti
 bất biến, mỗi bill tối đa một dòng bảng kê; không có API ghi đè, hóa đơn sai cần
 quy trình sửa nghiệp vụ riêng trước phát hành.
 
+Triển khai (3.3.1.2): customerCode so khớp không phân biệt hoa thường và khoảng
+trắng; subscription không bắt đầu trước occupancy, không kéo dài quá ngày hộ rời
+căn, và validTo phải sau ngày chốt của mọi kỳ đã có bill. Bill chỉ nhập vào kỳ
+DRAFT, cần subscription và occupancy hiệu lực tại ngày chốt, số tiền đồng nguyên;
+mọi lỗi của lô trả cùng lúc trong `details` (`bills[i].field`), có dòng sai dữ
+liệu trả 422, chỉ khác số tiền với bill đã nhập trả 409. Lập bảng kê thêm mỗi
+bill chưa có dòng một dòng ACTUAL (quantity 1.000, unitPrice = amount, mô tả
+"Tiền điện – nhà cung cấp – HĐ số") vào bảng kê của occupancy theo subscription,
+dưới loại phí do server quản lý theo serviceType (THU_HO_DIEN, THU_HO_NUOC,
+THU_HO_INTERNET, THU_HO_KHAC), tạo khi dùng lần đầu. Kỳ đã có bill không đổi
+được ngày chốt. Không thêm tay dòng ACTUAL trên giao diện. Cư dân chỉ đọc
+subscription/bill của hộ mình (qua occupancy).
+
 Reconciliation unique providerId/periodId, DRAFT sinh item từ bill nhà cung cấp/
 kỳ, unique reconciliationId/utilityBillId. Billed lấy bill, collected từ
 allocation POSTED; kế toán nhập remitted trong [0,collected]. Confirm khóa
 payment liên quan, tính lại và chuyển CONFIRMED, item bất biến; không void tiền
 đã góp số liệu chốt. Thu muộn không sửa snapshot, báo cáo cho thấy chưa chuyển;
 đối soát bổ sung cần quy trình ở phiên bản sau, không coi thu muộn là đã chuyển.
+Triển khai: chỉ đối soát kỳ ISSUED/CLOSED đã có bill của nhà cung cấp; trùng
+providerId/periodId trả 409. Khi DRAFT, GET tính lại collected theo thanh toán
+hiện có; remitted là đồng và không vượt collected (422), kiểm tra lại khi chốt.
 
 ## 8. QR/ví và callback
 
