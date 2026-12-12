@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { ROUTES } from '../routes'
 import { STAFF_ROLES } from '../utils/billingUtils'
-import { MoonLogoIcon, ApartmentIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
+import { MoonLogoIcon, ApartmentIcon, BuildingIcon, CalendarIcon, CarIcon, CreditCardIcon, HomeIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -32,6 +32,8 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canReadPayments = [undefined, ...householdIds].some((householdId) => hasPermission('payment.read', { householdId }))
   const showFamily = hasRole('RESIDENT') && hasPermission('household.read', { householdId: householdIds[0] })
   const canViewApartments = hasPermission('apartment.read')
+  // Building-wide only: residents see their own vehicles on "Hộ gia đình".
+  const canViewVehicles = hasPermission('vehicle.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
   // Residents read fee types only to classify their bills; the price list is a staff page.
   const canViewFees = isStaff && hasPermission('fee-type.read') && hasPermission('fee-rate.read')
@@ -70,6 +72,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canViewApartments && <NavItem to={ROUTES.apartments} label="Căn hộ" icon={ApartmentIcon} {...itemProps} />}
               {canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
               {canReadResidenceChanges && <NavItem to={ROUTES.residenceChanges} label="Tạm trú, tạm vắng" icon={CalendarIcon} {...itemProps} />}
+              {canViewVehicles && <NavItem to={ROUTES.vehicles} label="Phương tiện" icon={CarIcon} {...itemProps} />}
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Đợt thu' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
               {canViewFees && <NavItem to={ROUTES.fixedFees} label="Phí định kỳ" icon={ReceiptTaxIcon} {...itemProps} />}
               {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Phí phát sinh" icon={WalletIcon} {...itemProps} />}

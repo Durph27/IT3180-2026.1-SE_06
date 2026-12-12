@@ -2858,7 +2858,7 @@
         },
         "x-permission": "vehicle.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -2934,7 +2934,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/vehicles/{id}": {
@@ -3004,7 +3004,7 @@
         },
         "x-permission": "vehicle.read",
         "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implemented": true
       },
       "patch": {
         "tags": [
@@ -3082,7 +3082,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/fee-types": {

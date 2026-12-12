@@ -98,10 +98,10 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | --- | --- | --- | --- | --- |
 | id | id | uuid PK | Không |  |
 | household_id | householdId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
-| plate_no | plateNo | varchar(20) | Không |  |
+| plate_no | plateNo | varchar(20) | Không | Viết hoa, gộp khoảng trắng; xe đạp ghi mã thẻ gửi xe. Không trùng (theo chữ và số) giữa các khoảng gửi chồng nhau |
 | vehicle_type | vehicleType | varchar(20) | Không | MOTORBIKE, CAR, BICYCLE, OTHER |
-| registered_from | registeredFrom | date | Không |  |
-| registered_to | registeredTo | date | Có |  |
+| registered_from | registeredFrom | date | Không | Ngày bắt đầu gửi; không đổi sau khi tạo |
+| registered_to | registeredTo | date | Có | Ngày ngừng gửi (không tính phí từ ngày này); null là đang gửi |
 
 ## fee_type → FeeType
 

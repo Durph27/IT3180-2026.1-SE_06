@@ -32,7 +32,7 @@ public class ResourceViews {
         if (!actor.scoped()) return true;
         String household = switch (model) {
             case "Household" -> text(row, "id");
-            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment" ->
+            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "Vehicle" ->
                     text(row, "householdId");
             case "Invoice" -> text(db.get("HouseholdApartment", row.get("occupancyId")), "householdId");
             case "Receipt" -> text(db.get("Payment", row.get("paymentId")), "householdId");
@@ -161,6 +161,11 @@ public class ResourceViews {
             if (field.equals("householdId") && model.equals("Resident")) {
                 if (db.where("HouseholdMember", "residentId", row.get("id")).stream().noneMatch(m -> active(m, today()) && value.equals(m.get("householdId"))))
                     return false;
+                continue;
+            }
+            if (field.equals("plateNo") && model.equals("Vehicle")) {
+                // Plates match however they were typed: "29a12345" finds "29A-123.45".
+                if (!VehicleService.plateKey(row.get("plateNo")).contains(VehicleService.plateKey(value))) return false;
                 continue;
             }
             Object actual = row.get(field);

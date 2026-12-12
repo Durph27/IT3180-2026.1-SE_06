@@ -455,6 +455,85 @@ class FeeCalculationTests {
         assertThat(objects(rerunEarly.get("lines"))).hasSize(4);
     }
 
+    record Parking(String household, String occupancy, String period, String feeApartment, String feeVehicle) {}
+
+    /** One occupied apartment, a flat apartment fee, a parking fee priced for motorbikes only, and a draft month. */
+    Parking parking() throws Exception {
+        var building = create("/buildings", map("code", unique(), "name", "BlueMoon Parking", "address", "Hà Nội"));
+        var apartment = create("/apartments", map("buildingId", id(building), "code", unique(), "floorNo", 3, "areaM2", "60.00"));
+        var household = create("/households", map("code", unique()));
+        var occupancy = create("/occupancies", map("householdId", id(household), "apartmentId", id(apartment), "validFrom", start()));
+        var feeApt = create("/fee-types", map("code", "QL_" + unique(), "name", "Phí quản lý", "basis", "PER_APARTMENT", "mandatory", true, "active", true));
+        create("/fee-types/" + id(feeApt) + "/rates", map("unitPrice", "8500.00", "effectiveFrom", start()));
+        var feeVehicle = create("/fee-types", map("code", "XE_" + unique(), "name", "Phí gửi xe", "basis", "PER_VEHICLE", "mandatory", true, "active", true));
+        create("/fee-types/" + id(feeVehicle) + "/rates", map("vehicleType", "MOTORBIKE", "unitPrice", "70000.00", "effectiveFrom", start()));
+        var period = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(),
+                "snapshotDate", today().toString(), "dueDate", today().plusDays(7).toString()));
+        return new Parking(id(household), id(occupancy), id(period), id(feeApt), id(feeVehicle));
+    }
+
+    Map<String, Object> generate(Parking p) throws Exception {
+        var reply = call("POST", "/billing-periods/" + p.period() + "/generate-invoices", null, admin, unique());
+        assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
+        return objects(reply.body().get("invoices")).stream().filter(i -> p.occupancy().equals(i.get("occupancyId"))).findFirst().orElseThrow();
+    }
+
+    List<Object> vehicleIds(Map<String, Object> invoice, Parking p) {
+        return objects(invoice.get("lines")).stream().filter(l -> p.feeVehicle().equals(l.get("feeTypeId"))).map(l -> l.get("vehicleId")).toList();
+    }
+
+    @Test void testVehicleLinesFollowRegistrationsAndSkipUnpricedTypes() throws Exception {
+        var p = parking();
+        var bike = create("/vehicles", map("householdId", p.household(), "plateNo", "29b1-555.66", "vehicleType", "MOTORBIKE", "registeredFrom", start()));
+        // No car price yet: the car is skipped instead of failing the whole month.
+        create("/vehicles", map("householdId", p.household(), "plateNo", "30H-777.88", "vehicleType", "CAR", "registeredFrom", start()));
+
+        var first = generate(p);
+        assertThat(vehicleIds(first, p)).containsExactly(id(bike));
+        assertThat(first.get("totalAmount")).isEqualTo("78500.00");
+        assertThat(objects(first.get("lines")).stream().map(l -> l.get("description"))).contains("Phí gửi xe (29B1-555.66)");
+
+        // Parking ends on the snapshot date: a rerun drops the line and bumps the version.
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("registeredTo", today().toString()), admin, null).status()).isEqualTo(200);
+        var ended = generate(p);
+        assertThat(vehicleIds(ended, p)).isEmpty();
+        assertThat(ended.get("totalAmount")).isEqualTo("8500.00");
+        assertThat(((Number) ended.get("version")).longValue()).isGreaterThan(((Number) first.get("version")).longValue());
+
+        // Parking again: the line comes back once.
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("registeredTo", null), admin, null).status()).isEqualTo(200);
+        assertThat(vehicleIds(generate(p), p)).containsExactly(id(bike));
+        assertThat(vehicleIds(generate(p), p)).containsExactly(id(bike));
+    }
+
+    @Test void testInvoiceLeftWithOnlyStaleVehicleLinesIsRemoved() throws Exception {
+        var p = parking();
+        // Only parking is billed this month.
+        assertThat(call("PATCH", "/fee-types/" + p.feeApartment(), map("active", false), admin, null).status()).isEqualTo(200);
+        var bike = create("/vehicles", map("householdId", p.household(), "plateNo", "29C1-" + unique(), "vehicleType", "MOTORBIKE", "registeredFrom", start()));
+        assertThat(vehicleIds(generate(p), p)).containsExactly(id(bike));
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("registeredTo", today().toString()), admin, null).status()).isEqualTo(200);
+        var reply = call("POST", "/billing-periods/" + p.period() + "/generate-invoices", null, admin, unique());
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(objects(reply.body().get("invoices"))).noneMatch(i -> p.occupancy().equals(i.get("occupancyId")));
+        assertThat(db.where("Invoice", "periodId", p.period())).isEmpty();
+    }
+
+    @Test void testBilledVehicleKeepsItsTypeAndIssuedSnapshot() throws Exception {
+        var p = parking();
+        var bike = create("/vehicles", map("householdId", p.household(), "plateNo", "29D1-" + unique(), "vehicleType", "MOTORBIKE", "registeredFrom", start()));
+        generate(p);
+        assertThat(call("POST", "/billing-periods/" + p.period() + "/issue", null, admin, unique()).status()).isEqualTo(200);
+
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("vehicleType", "CAR"), admin, null).status()).isEqualTo(422);
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("registeredTo", today().toString()), admin, null).status()).isEqualTo(422);
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("plateNo", "29D1-999.99"), admin, null).status()).isEqualTo(200);
+        assertThat(call("PATCH", "/vehicles/" + id(bike), map("registeredTo", today().plusDays(1).toString()), admin, null).status()).isEqualTo(200);
+        // The issued bill keeps the plate it was billed under.
+        var line = db.where("InvoiceLine", "vehicleId", id(bike)).getFirst();
+        assertThat(text(line, "description")).doesNotContain("29D1-999.99");
+    }
+
     @Test void testOccupancyWithZeroApplicableLinesDoesNotBlockPeriodIssue() throws Exception {
         var building = create("/buildings", map("code", unique(), "name", "BlueMoon Tower Z", "address", "Hà Nội"));
         var aptWithMember = create("/apartments", map("buildingId", id(building), "code", unique(), "floorNo", 1, "areaM2", "50.00"));

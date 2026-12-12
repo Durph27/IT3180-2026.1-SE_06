@@ -2498,7 +2498,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="AD-42" name="UC-42 Đăng ký phương tiện của hộ">
+  <diagram id="AD-42" name="UC-42 Xem phương tiện của hộ">
     <mxGraphModel page="1" pageWidth="1200" pageHeight="1100" grid="1" gridSize="10" background="#ffffff">
       <root>
         <mxCell id="0" />
@@ -2512,13 +2512,13 @@
         <mxCell id="initial" value="" vertex="1" parent="lane-actor" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;fillColor=#FFFCCC;shadow=0;ellipse;fillColor=#222222;">
           <mxGeometry x="160" y="60" width="28" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="step-1" value="Đăng ký phương tiện gửi xe của hộ" vertex="1" parent="lane-actor" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;fillColor=#FFFCCC;shadow=0;rounded=1;">
+        <mxCell id="step-1" value="Mở danh sách phương tiện của hộ" vertex="1" parent="lane-actor" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;fillColor=#FFFCCC;shadow=0;rounded=1;">
           <mxGeometry x="40" y="120" width="270" height="64" as="geometry" />
         </mxCell>
         <mxCell id="flow-1" edge="1" parent="1" source="initial" target="step-1" value="" style="html=1;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=open;strokeColor=#222222;fontColor=#222222;fontSize=12;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="step-2" value="Tiếp nhận thông tin đăng ký phương tiện" vertex="1" parent="lane-system" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;fillColor=#FFFCCC;shadow=0;rounded=1;">
+        <mxCell id="step-2" value="Chỉ trả xe của hộ đang liên kết; chỉ đọc, đăng ký qua Ban quản trị" vertex="1" parent="lane-system" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=14;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;fillColor=#FFFCCC;shadow=0;rounded=1;">
           <mxGeometry x="70" y="235" width="270" height="64" as="geometry" />
         </mxCell>
         <mxCell id="flow-2" edge="1" parent="1" source="step-1" target="step-2" value="" style="html=1;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=open;strokeColor=#222222;fontColor=#222222;fontSize=12;labelBackgroundColor=#ffffff;">

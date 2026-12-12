@@ -22,7 +22,9 @@ export default function AddInvoiceLineModal({
   const quantityId = useId()
   const unitPriceId = useId()
 
-  const activeFeeTypes = useMemo(() => feeTypes.filter((f) => f.active), [feeTypes])
+  // Parking lines need a vehicle the accountant cannot see; invoice generation adds them per vehicle.
+  const activeFeeTypes = useMemo(() => feeTypes.filter((f) => f.active && f.basis !== 'PER_VEHICLE'), [feeTypes])
+  const hasVehicleFee = feeTypes.some((f) => f.active && f.basis === 'PER_VEHICLE')
 
   const [feeTypeId, setFeeTypeId] = useState('')
   const [description, setDescription] = useState('')
@@ -209,6 +211,7 @@ export default function AddInvoiceLineModal({
                 onChange={(e) => setFeeTypeId(e.target.value)}
                 disabled={isSubmitting}
                 required
+                aria-describedby={hasVehicleFee ? `${feeTypeSelectId}-hint` : undefined}
               >
                 <option value="">-- Chọn loại phí --</option>
                 {activeFeeTypes.map((ft) => (
@@ -217,6 +220,11 @@ export default function AddInvoiceLineModal({
                   </option>
                 ))}
               </select>
+              {hasVehicleFee && (
+                <p id={`${feeTypeSelectId}-hint`} className="mt-1 mb-0 text-xs text-slate-500">
+                  Phí gửi xe được tính tự động cho từng xe khi lập phiếu báo phí, nên không thêm tay ở đây.
+                </p>
+              )}
             </div>
 
             {/* Description */}

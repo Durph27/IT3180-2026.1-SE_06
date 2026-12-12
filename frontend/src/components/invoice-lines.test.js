@@ -110,7 +110,9 @@ test('AddInvoiceLineModal renders with fee types, live preview and accessible fo
   assert.match(html, /Thêm khoản phí vào phiếu báo phí/)
   assert.doesNotMatch(html, /INV-202611-001/)
   assert.match(html, /Phí quản lý vận hành/)
-  assert.match(html, /Phí gửi ô tô/)
+  // A parking line needs a vehicle, so it is generated per vehicle instead of offered here.
+  assert.doesNotMatch(html, /<option[^>]*>Phí gửi ô tô/)
+  assert.match(html, /Phí gửi xe được tính tự động/)
   // Inactive fee types should not appear in the active dropdown
   assert.doesNotMatch(html, /Phí cũ đã tắt/)
   assert.match(html, /Số lượng \/ Định mức/)

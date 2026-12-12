@@ -13,6 +13,7 @@ import ApartmentManagement from './components/ApartmentManagement'
 import ErrorBoundary from './components/ErrorBoundary'
 import ResidentManagement from './components/ResidentManagement'
 import ResidenceChangeManagement from './components/ResidenceChangeManagement'
+import VehicleManagement from './components/vehicles/VehicleManagement'
 import HomePage from './pages/HomePage'
 import FamilyPage from './pages/FamilyPage'
 import BillingPage from './pages/BillingPage'
@@ -37,6 +38,7 @@ const PAGE_TITLES = {
   [ROUTES.payments]: 'Sổ thu tiền',
   [ROUTES.family]: 'Hộ gia đình',
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
+  [ROUTES.vehicles]: 'Phương tiện',
   [ROUTES.adhocFees]: 'Phí phát sinh',
   [ROUTES.users]: 'Quản lý tài khoản',
 }
@@ -162,6 +164,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.residents} element={<ResidentManagement />} />
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
+              <Route path={ROUTES.vehicles} element={<VehicleManagement onBack={goToOverview} />} />
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />

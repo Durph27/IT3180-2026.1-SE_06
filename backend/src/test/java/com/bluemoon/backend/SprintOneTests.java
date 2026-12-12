@@ -413,6 +413,56 @@ class SprintOneTests {
         assertThat(call("POST","/households/"+home.household()+"/members",map("residentId",id(resident),"relationship","HEAD","isHead",true,"validFrom",today().toString()),admin,null).status()).isEqualTo(409);
         assertThat(call("GET","/apartments/"+home.apartment(),null,admin,null).body().get("status")).isEqualTo("VACANT");
     }
+    Map<String,Object> vehicle(Home home,String plate,String type)throws Exception {
+        return create("/vehicles",map("householdId",home.household(),"plateNo",plate,"vehicleType",type,"registeredFrom",start()));
+    }
+    @Test void vehiclePlatesAreNormalizedAndCannotOverlap()throws Exception {
+        Home home=home(),other=home();String digits=unique();
+        var bike=vehicle(home,"  29a-"+digits+" ","MOTORBIKE");
+        assertThat(bike.get("plateNo")).isEqualTo("29A-"+digits.toUpperCase());
+        assertThat(bike.get("registeredTo")).isNull();
+        // Same plate typed differently, on another household, while the first registration is open.
+        var clash=call("POST","/vehicles",map("householdId",other.household(),"plateNo","29A"+digits,"vehicleType","MOTORBIKE","registeredFrom",today().toString()),admin,null);
+        assertThat(clash.status()).as(clash.body().toString()).isEqualTo(422);
+        assertThat(call("GET","/vehicles?plateNo=29a"+digits,null,admin,null).body().get("totalElements")).isEqualTo(1);
+        assertThat(call("GET","/vehicles?householdId="+home.household(),null,admin,null).body().get("totalElements")).isEqualTo(1);
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("registeredTo",start()),admin,null).status()).isEqualTo(422);
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("plateNo","-.-"),admin,null).status()).isEqualTo(422);
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("registeredTo",today().toString()),admin,null).status()).isEqualTo(200);
+        // Once the first registration ended the plate is free again, but reopening the old one now overlaps.
+        create("/vehicles",map("householdId",other.household(),"plateNo","29A"+digits,"vehicleType","MOTORBIKE","registeredFrom",today().toString()));
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("registeredTo",null),admin,null).status()).isEqualTo(422);
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("vehicleType","CAR"),admin,null).status()).isEqualTo(200);
+        assertThat(call("PATCH","/vehicles/"+id(bike),map("householdId",other.household()),admin,null).status()).isEqualTo(400);
+    }
+    @Test void residentsOnlyReadTheirOwnVehiclesAndAccountantsCannotReadAny()throws Exception {
+        Home mine=home(),other=home();var r=resident();member(mine,r,true);
+        var own=vehicle(mine,"30E-"+unique(),"CAR");var foreign=vehicle(other,"30F-"+unique(),"MOTORBIKE");
+        String resident=token(user("RESIDENT",id(r)));
+        var list=call("GET","/vehicles?size=100",null,resident,null).body();
+        assertThat(list.get("totalElements")).isEqualTo(1);
+        assertThat(objects(list.get("content")).getFirst().get("id")).isEqualTo(id(own));
+        assertThat(call("GET","/vehicles/"+id(own),null,resident,null).status()).isEqualTo(200);
+        assertThat(call("GET","/vehicles/"+id(foreign),null,resident,null).status()).isEqualTo(404);
+        assertThat(call("POST","/vehicles",map("householdId",mine.household(),"plateNo","29K-"+unique(),"vehicleType","MOTORBIKE","registeredFrom",start()),resident,null).status()).isEqualTo(403);
+        assertThat(call("PATCH","/vehicles/"+id(own),map("registeredTo",today().toString()),resident,null).status()).isEqualTo(403);
+        String accountant=token(user("ACCOUNTANT",null));
+        assertThat(call("GET","/vehicles",null,accountant,null).status()).isEqualTo(403);
+        String manager=token(user("MANAGER",null));
+        var created=call("POST","/vehicles",map("householdId",other.household(),"plateNo","29L-"+unique(),"vehicleType","BICYCLE","registeredFrom",start()),manager,null);
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+        assertThat(created.response().headers().firstValue("Location")).hasValue("/api/vehicles/"+id(created.body()));
+    }
+    @Test void householdWithParkedVehicleCannotClose()throws Exception {
+        Home home=home();var car=vehicle(home,"30K-"+unique(),"CAR");
+        assertThat(call("POST","/occupancies/"+home.occupancy()+"/end",map("validTo",today().toString()),admin,null).status()).isEqualTo(200);
+        var closing=map("closedAt",Instant.now().minusSeconds(1).toString());
+        assertThat(call("POST","/households/"+home.household()+"/close",closing,admin,null).status()).isEqualTo(422);
+        assertThat(call("PATCH","/vehicles/"+id(car),map("registeredTo",today().toString()),admin,null).status()).isEqualTo(200);
+        assertThat(call("POST","/households/"+home.household()+"/close",closing,admin,null).status()).isEqualTo(200);
+        assertThat(call("POST","/vehicles",map("householdId",home.household(),"plateNo","30M-"+unique(),"vehicleType","CAR","registeredFrom",today().toString()),admin,null).status()).isEqualTo(422);
+        assertThat(call("PATCH","/vehicles/"+id(car),map("registeredTo",null),admin,null).status()).isEqualTo(422);
+    }
     @Test void decimalSortingAndResidenceDetailsFollowContract()throws Exception {
         var home=home();var fee=fee(true);
         create("/fee-types/"+id(fee)+"/rates",map("unitPrice","200.00","effectiveFrom",start(),"effectiveTo",today().toString()));

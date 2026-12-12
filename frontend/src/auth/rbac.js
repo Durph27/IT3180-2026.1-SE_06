@@ -7,6 +7,8 @@ const residenceWrite = [
   'building.write', 'apartment.write', 'household.write', 'occupancy.write',
   'resident.write', 'residence-change.write', 'residence-change.approve',
 ]
+// Parking registrations belong to residence: the board keeps them, a household reads its own.
+const vehicles = ['vehicle.read', 'vehicle.write']
 // Codes that tie a bill to an apartment; no people, members or residence history.
 const billingContext = ['building.read', 'apartment.read', 'household.read', 'occupancy.read']
 const billingPeriods = ['billing-period.read', 'billing-period.write', 'billing-period.issue', 'billing-period.close']
@@ -25,7 +27,7 @@ const resident = [
   'resident.read', 'residence-change.read', 'residence-change.write', 'household.family.write',
   'invoice.read', 'payment.read', 'receipt.read', 'payment-intent.read',
   'payment-intent.create', 'ticket.read', 'ticket.write', 'ticket.update',
-  'billing-period.read', 'fee-type.read', 'campaign.read', 'contribution.read',
+  'billing-period.read', 'fee-type.read', 'campaign.read', 'contribution.read', 'vehicle.read',
 ]
 const accounts = ['user.read', 'user.write', 'user.manage']
 // Ban quản trị only follows fee collection; every fee action belongs to Kế toán.
@@ -36,7 +38,7 @@ const feeCollectionView = finance.filter((permission) => permission.endsWith('.r
 export const ROLE_PERMISSIONS = Object.freeze({
   ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage']),
   MANAGER: Object.freeze([...new Set([
-    ...residenceRead, ...residenceWrite, ...feeCollectionView, ...accounts,
+    ...residenceRead, ...residenceWrite, ...vehicles, ...feeCollectionView, ...accounts,
   ])]),
   ACCOUNTANT: Object.freeze([...billingContext, ...finance]),
   AUTHORITY: Object.freeze([...residenceRead]),

@@ -313,6 +313,9 @@ public class BillingService {
             }
 
             boolean isNew = existing.isEmpty();
+            // A vehicle that stopped parking (or moved off this primary occupancy) since the last run
+            // must not keep its price-list parking line on a draft bill.
+            boolean removedStale = existing.isPresent() && dropStaleVehicleLines(existing.get(), hId, isPrimaryOccupancy, at);
             var existingLines = existing.isPresent()
                     ? db.where("InvoiceLine", "invoiceId", existing.get().get("id"))
                     : List.<Map<String, Object>>of();
@@ -387,6 +390,10 @@ public class BillingService {
 
             // Avoid creating empty DRAFT invoices that would block issuing the billing period.
             if (isNew && linesToInsert.isEmpty()) continue;
+            if (!isNew && existingLines.isEmpty() && linesToInsert.isEmpty()) {
+                db.delete("Invoice", existing.get().get("id"));
+                continue;
+            }
 
             Map<String, Object> invoice = existing.orElseGet(() -> db.insert("Invoice", map(
                     "occupancyId", occId,
@@ -406,7 +413,7 @@ public class BillingService {
                 db.insert("InvoiceLine", row);
             }
 
-            if (!linesToInsert.isEmpty() && !isNew) {
+            if ((!linesToInsert.isEmpty() || removedStale) && !isNew) {
                 db.update("Invoice", invoice.get("id"), map("version", next(invoice)));
             }
 
@@ -418,6 +425,28 @@ public class BillingService {
                 "createdCount", createdCount,
                 "existingCount", existingCount
         );
+    }
+
+    /**
+     * Deletes the parking lines of a draft invoice that were priced from the fee schedule for a vehicle
+     * no longer billable to this occupancy at the snapshot date. Lines added by hand without a rate stay.
+     */
+    private boolean dropStaleVehicleLines(Map<String, Object> invoice, String householdId, boolean primaryOccupancy, LocalDate at) {
+        if (!"DRAFT".equals(invoice.get("status"))) return false;
+        boolean removed = false;
+        for (var line : db.where("InvoiceLine", "invoiceId", invoice.get("id"))) {
+            if (line.get("vehicleId") == null || line.get("rateId") == null) continue;
+            var vehicle = db.get("Vehicle", line.get("vehicleId"));
+            var rate = db.get("FeeRate", line.get("rateId"));
+            boolean billable = primaryOccupancy
+                    && householdId.equals(text(vehicle, "householdId"))
+                    && VehicleService.registeredAt(vehicle, at)
+                    && Objects.equals(vehicle.get("vehicleType"), rate.get("vehicleType"));
+            if (billable) continue;
+            db.delete("InvoiceLine", line.get("id"));
+            removed = true;
+        }
+        return removed;
     }
 
     private Map<String, Object> activeRate(String feeId, String vehicleType, LocalDate at) {
