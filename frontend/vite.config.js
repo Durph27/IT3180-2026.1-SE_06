@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     strictPort: true,
     proxy: {
       '/api': {
-        target: env.BACKEND_URL || 'http://localhost:8080',
+        target: env.BACKEND_URL || 'http://localhost:8088',
         changeOrigin: true,
       },
     },
