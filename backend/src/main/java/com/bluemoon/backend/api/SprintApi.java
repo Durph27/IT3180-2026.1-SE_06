@@ -18,7 +18,7 @@ import static com.bluemoon.backend.api.Values.*;
 public class SprintApi {
     private static final Map<String,String> MODELS=Map.ofEntries(
         Map.entry("buildings","Building"),Map.entry("apartments","Apartment"),Map.entry("households","Household"),Map.entry("occupancies","HouseholdApartment"),Map.entry("residents","Resident"),Map.entry("residence-changes","ResidenceChange"),
-        Map.entry("users","AppUser"),Map.entry("roles","Role"),Map.entry("permissions","Permission"),Map.entry("fee-types","FeeType"),Map.entry("fee-rates","FeeRate"),Map.entry("billing-periods","BillingPeriod"),Map.entry("invoices","Invoice"),Map.entry("contribution-campaigns","ContributionCampaign"),Map.entry("contributions","Contribution"),Map.entry("payment-intents","PaymentIntent"),Map.entry("payments","Payment"),Map.entry("receipts","Receipt"),Map.entry("maintenance-funds","MaintenanceFund"),Map.entry("maintenance-rounds","MaintenanceRound"));
+        Map.entry("users","AppUser"),Map.entry("roles","Role"),Map.entry("permissions","Permission"),Map.entry("fee-types","FeeType"),Map.entry("fee-rates","FeeRate"),Map.entry("billing-periods","BillingPeriod"),Map.entry("invoices","Invoice"),Map.entry("contribution-campaigns","ContributionCampaign"),Map.entry("contributions","Contribution"),Map.entry("payment-intents","PaymentIntent"),Map.entry("payments","Payment"),Map.entry("receipts","Receipt"),Map.entry("maintenance-funds","MaintenanceFund"),Map.entry("maintenance-rounds","MaintenanceRound"),Map.entry("tickets","Ticket"));
     private final Contract contract;
     private final DomainStore db;
     private final IdentityService identities;
@@ -74,11 +74,15 @@ public class SprintApi {
                 else if(path.endsWith("/lines"))location="/api/invoices/"+ids.get("id");
                 else if(path.endsWith("/contributions"))location="/api/contributions/"+resultMap.get("id");
                 else if(path.endsWith("/expenses"))location="/api/maintenance-funds/"+ids.get("id")+"/expenses";
+                else if(path.endsWith("/updates"))location="/api/tickets/"+ids.get("id")+"/updates";
                 else location="/api/"+root+"/"+resultMap.get("id");
             }
             if(mutation)audit(actor,key,ids,body,result,req);
             if(idempotent)db.jdbc().update("INSERT INTO command_result VALUES (?,?,?,?,?)",command,fingerprint,http,location,contract.json.writeValueAsString(result));
             var builder=ResponseEntity.status(http);if(location!=null)builder.location(URI.create(location));
+            if(result instanceof FileDownload file)return builder.contentType(MediaType.parseMediaType(file.contentType()))
+                .header("Content-Disposition",ContentDisposition.attachment().filename(file.fileName(),java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options","nosniff").body(file.content());
             if(result instanceof byte[])return builder.contentType(MediaType.APPLICATION_PDF).header("Content-Disposition","attachment; filename=receipt-"+ids.get("id")+".pdf").body(result);
             if(path.startsWith("/receipts/") || path.endsWith("/receipt")) {
                 var receipt=object(result);builder.header("X-Payment-Status",text(db.get("Payment",receipt.get("paymentId")),"status"));
@@ -97,6 +101,8 @@ public class SprintApi {
                 views.get("Payment",id,actor);var receipts=db.where("Receipt","paymentId",id);if(receipts.isEmpty())throw ApiException.missing();return views.get("Receipt",receipts.getFirst().get("id"),actor);
             }
             if(path.endsWith("/pdf")) return handle(method,path,ids,b,req,actor);
+            if(path.endsWith("/updates")){views.get("Ticket",id,actor);return views.list("TicketUpdate",db.where("TicketUpdate","ticketId",id),query,actor);}
+            if(path.endsWith("/attachments/{attachmentId}")) return handle(method,path,ids,b,req,actor);
             if(path.endsWith("/members")){views.get("Household",id,actor);return views.list("HouseholdMember",db.where("HouseholdMember","householdId",id),query,actor);}
             if(path.endsWith("/rates")){views.get("FeeType",id,actor);return views.list("FeeRate",db.where("FeeRate","feeTypeId",id),query,actor);}
             if(path.endsWith("/contributions")){views.get("ContributionCampaign",id,actor);return views.list("Contribution",db.where("Contribution","campaignId",id),query,actor);}
@@ -142,7 +148,7 @@ public class SprintApi {
     }
     private Object redact(Object value) {
         if(value instanceof Map<?,?>) {
-            var safe=new LinkedHashMap<String,Object>();object(value).forEach((k,v)->{String lower=k.toLowerCase(Locale.ROOT);safe.put(k,lower.contains("password") || lower.contains("token") || lower.contains("secret") || lower.equals("identityno")?"[REDACTED]":redact(v));});return safe;
+            var safe=new LinkedHashMap<String,Object>();object(value).forEach((k,v)->{String lower=k.toLowerCase(Locale.ROOT);safe.put(k,lower.equals("database64") && v instanceof String data?"[FILE "+(data.length()/4*3)+" bytes]":lower.contains("password") || lower.contains("token") || lower.contains("secret") || lower.equals("identityno")?"[REDACTED]":redact(v));});return safe;
         }
         if(value instanceof Collection<?>c)return c.stream().map(this::redact).toList();return value;
     }

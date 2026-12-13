@@ -2,11 +2,11 @@
 
 Phiên bản `1.1.0-sprint1`, ngày 06/11/2026. Bao phủ 36 thực thể ERD 00–06,
 bao gồm [ERD thanh toán QR/ví](../ERD_Preview/ERD_06.svg), cùng 4 model bảo trì bổ sung.
-**94/146 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
+**105/150 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
 [bàn giao Sprint 1](../sprint-1-hiep.md); OpenAPI đánh dấu `x-implemented` từng thao tác.
 
 - [OpenAPI 3.0.3](openapi.json): schema request/response, header, filter, HTTP và quyền.
-- [146 thao tác](endpoints.md): danh mục theo nhóm.
+- [150 thao tác](endpoints.md): danh mục theo nhóm.
 - [36 thực thể và DTO](data-dictionary.md): đối chiếu đầy đủ cột ERD, kiểu, nullable.
 - [API hệ thống đã triển khai](../api-contract.md#api-hệ-thống-đã-triển-khai).
 
@@ -340,11 +340,24 @@ notice/hộ/ngày còn nợ. PENDING → SENT/FAILED, tổng attempts tối đa 
 IN_APP SENT là đã trong hộp thư, không đồng nghĩa đọc; chủ user ghi readAt lần
 đầu, gọi lại giữ nguyên. Không lộ nợ hộ khác trong thông báo.
 
-Ticket OPEN → IN_PROGRESS → RESOLVED → CLOSED. Người có ticket.handle có thể mở
-lại RESOLVED → IN_PROGRESS với comment. CLOSED là cuối; comment cùng trạng thái
-vẫn tạo update, không sửa/xóa lịch sử. Cư dân chỉ bình luận hoặc đóng RESOLVED
-của hộ. Người xử lý ACTIVE có ticket.handle. Update + status nguyên tử,
-phân công ghi audit.
+Ticket OPEN → IN_PROGRESS → RESOLVED → CLOSED; từ OPEN hoặc IN_PROGRESS người có
+ticket.handle có thể từ chối (REJECTED, comment là lý do). Người có ticket.handle
+có thể mở lại RESOLVED → IN_PROGRESS với comment. CLOSED và REJECTED là cuối
+(409); comment cùng trạng thái vẫn tạo update, không sửa/xóa lịch sử. Cư dân chỉ
+bình luận hoặc đóng RESOLVED của hộ (đổi trạng thái khác trả 422). Tạo ticket
+ghi update OPEN đầu tiên. Người xử lý ACTIVE có ticket.handle; phân công ticket
+OPEN chuyển IN_PROGRESS, nhận xử lý ticket chưa phân công tự gán người nhận.
+Update + status nguyên tử, phân công ghi audit. category phân loại DATA_CORRECTION
+(cư dân báo sai sót hồ sơ, BQL sửa qua API nhân khẩu rồi RESOLVED), INCIDENT,
+SERVICE, OTHER.
+
+File minh chứng: tối đa 3 file/ticket, mỗi file ≤ 5 MB, gửi base64 trong
+TicketCreate.attachments. Chỉ JPG/PNG/WEBP/PDF và chữ ký file (magic bytes) phải
+khớp contentType, nên không phục vụ lại HTML/SVG. Nội dung lưu bytea trong
+ticket_attachment_content, cùng transaction với ticket; audit thay dataBase64
+bằng "[FILE n bytes]". Tải về qua GET /tickets/{id}/attachments/{attachmentId}
+với Content-Disposition attachment và X-Content-Type-Options: nosniff; ticket
+ngoài phạm vi hộ trả 404.
 
 ## 10. Quản trị, kiểm toán, báo cáo
 
