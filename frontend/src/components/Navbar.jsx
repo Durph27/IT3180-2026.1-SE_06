@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react'
-import { Link, NavLink } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { ROUTES } from '../routes'
 import { STAFF_ROLES } from '../utils/billingUtils'
-import { MoonLogoIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
+import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
+import TicketFormModal from './tickets/TicketFormModal'
+import { dataCorrectionTitle } from '../utils/ticketValidation'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -31,6 +34,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canReadBilling = [undefined, ...householdIds].some((householdId) => hasPermission('invoice.read', { householdId }) && hasPermission('billing-period.read', { householdId }))
   const canReadPayments = [undefined, ...householdIds].some((householdId) => hasPermission('payment.read', { householdId }))
   const showFamily = hasRole('RESIDENT') && hasPermission('household.read', { householdId: householdIds[0] })
+  const showTickets = hasRole('RESIDENT') && householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
   const canViewApartments = hasPermission('apartment.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
   // Residents read fee types only to classify their bills; the price list is a staff page.
@@ -41,7 +45,17 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
   const canManageUsers = hasPermission('user.read')
+  const reportHouseholds = hasRole('RESIDENT') ? householdIds.filter((householdId) => hasPermission('ticket.write', { householdId })) : []
   const itemProps = { onNavigate }
+  const navigate = useNavigate()
+  const [reporting, setReporting] = useState(false)
+  // Apartment labels are only needed once the form is open.
+  const places = useHouseholdPlaces(reportHouseholds, reporting)
+
+  const openReport = () => {
+    onNavigate?.()
+    setReporting(true)
+  }
 
   // The drawer is only ever open below the lg breakpoint; move keyboard users into it.
   useEffect(() => {
@@ -78,6 +92,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
               {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
+              {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
             </div>
           </div>
           {canManageUsers && (
@@ -89,7 +104,29 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
             </div>
           )}
         </nav>
+        {reportHouseholds.length > 0 && (
+          <div className="shrink-0 border-0 border-t border-solid border-slate-200 p-3">
+            <button
+              type="button"
+              onClick={openReport}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 text-left text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-(--primary)"
+            >
+              <AlertCircleIcon size={18} className="shrink-0" />
+              <span className="min-w-0">Báo sai sót</span>
+            </button>
+          </div>
+        )}
       </aside>
+      {/* Outside the aside: the mobile drawer turns invisible on close, and the dialog would inherit it. */}
+      {reporting && (
+        <TicketFormModal
+          households={reportHouseholds.map((id, index) => ({ id, label: placeOptionLabel(places, id, index, reportHouseholds.length) }))}
+          initialCategory="DATA_CORRECTION"
+          initialTitle={dataCorrectionTitle()}
+          onClose={() => setReporting(false)}
+          onCreated={(ticket) => navigate(ROUTES.tickets, { state: { notice: `Đã gửi "${ticket.title}". Ban quản trị sẽ kiểm tra và phản hồi.` } })}
+        />
+      )}
     </>
   )
 }

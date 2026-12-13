@@ -60,3 +60,8 @@ export async function addFamilyMemberApi(householdId, member) {
   const response = await api.post(`/households/${householdId}/family-members`, member)
   return response.data
 }
+
+export async function getHouseholdApi(householdId, signal) {
+  const response = await api.get(`/households/${householdId}`, { signal })
+  return response.data
+}

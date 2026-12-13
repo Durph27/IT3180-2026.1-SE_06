@@ -75,3 +75,8 @@ export async function createBuildingApi({ code, name, address }) {
   })
   return response.data
 }
+
+export async function getBuildingByIdApi(id, { signal } = {}) {
+  const response = await api.get(`/buildings/${id}`, { signal })
+  return response.data
+}

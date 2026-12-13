@@ -45,7 +45,11 @@ const matrix = [
   ['maintenance-fund.write',    0,    0,       1,         0,       0],
   ['maintenance-expense.record',0,    0,       1,         0,       0],
   ['payment-intent.create',     0,    0,       0,         1,       0],
-  ['ticket.write',              0,    0,       0,         1,       0],
+  ['ticket.read',               0,    1,       0,         1,       0],
+  ['ticket.write',              0,    1,       0,         1,       0],
+  ['ticket.update',             0,    1,       0,         1,       0],
+  ['ticket.assign',             0,    1,       0,         0,       0],
+  ['ticket.handle',             0,    1,       0,         0,       0],
   ['user.read',                 1,    1,       0,         0,       0],
   ['user.write',                1,    1,       0,         0,       0],
   ['user.manage',               1,    1,       0,         0,       0],
@@ -59,8 +63,10 @@ test('every UI permission exists in the checked-in backend API contract', () => 
     Object.values(path).map((operation) => operation?.['x-permission'])))
   // Field-level grants are declared separately from endpoint permissions.
   const metadata = readFileSync(new URL('../../../backend/src/main/java/com/bluemoon/backend/api/ContractMetadata.java', import.meta.url), 'utf8')
-  assert.ok(metadata.includes('"resident.identity.read"'))
-  permissions.add('resident.identity.read')
+  for (const fieldGrant of ['resident.identity.read', 'ticket.handle']) {
+    assert.ok(metadata.includes(`"${fieldGrant}"`))
+    permissions.add(fieldGrant)
+  }
   for (const permission of allPermissions) {
     assert.ok(permissions.has(permission), `Unknown backend permission: ${permission}`)
   }
