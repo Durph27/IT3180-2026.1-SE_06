@@ -7,6 +7,19 @@ export async function getUsersApi(page = 0, size = 20) {
   return response.data
 }
 
+export async function getAllUsersApi(signal) {
+  const rows = []
+  let page = 0
+  let totalPages = 1
+  do {
+    const { data } = await api.get('/users', { params: { page, size: 100 }, signal })
+    rows.push(...(data.content ?? []))
+    totalPages = data.totalPages ?? 1
+    page += 1
+  } while (page < totalPages)
+  return rows
+}
+
 export async function updateUserStatusApi(userId, status) {
   const response = await api.put(`/users/${userId}/status`, {
     status,
@@ -29,8 +42,8 @@ export async function getRolesApi() {
   return response.data.content
 }
 
-export async function getUserRolesApi(userId) {
-  const response = await api.get(`/users/${userId}/roles`)
+export async function getUserRolesApi(userId, signal) {
+  const response = await api.get(`/users/${userId}/roles`, { signal })
   return response.data
 }
 
