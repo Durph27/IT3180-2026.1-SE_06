@@ -28,6 +28,8 @@ const resident = [
   'billing-period.read', 'fee-type.read', 'campaign.read', 'contribution.read',
 ]
 const accounts = ['user.read', 'user.write', 'user.manage']
+// Ban quản trị receives, assigns and settles resident tickets.
+const ticketHandling = ['ticket.read', 'ticket.write', 'ticket.update', 'ticket.assign', 'ticket.handle']
 // Ban quản trị only follows fee collection; every fee action belongs to Kế toán.
 const feeCollectionView = finance.filter((permission) => permission.endsWith('.read') || /^report\.(?!export$)/.test(permission))
 
@@ -36,7 +38,7 @@ const feeCollectionView = finance.filter((permission) => permission.endsWith('.r
 export const ROLE_PERMISSIONS = Object.freeze({
   ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage']),
   MANAGER: Object.freeze([...new Set([
-    ...residenceRead, ...residenceWrite, ...feeCollectionView, ...accounts,
+    ...residenceRead, ...residenceWrite, ...feeCollectionView, ...accounts, ...ticketHandling,
   ])]),
   ACCOUNTANT: Object.freeze([...billingContext, ...finance]),
   AUTHORITY: Object.freeze([...residenceRead]),

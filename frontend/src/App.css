@@ -960,6 +960,8 @@ h1, h2, h3, h4, p {
   }
 
   .modern-table tr {
+    /* auto, not 100%: with the 16px margin a full-width row overflows and clips its right edge. */
+    width: auto;
     margin: 16px;
     border: 1px solid var(--slate-200);
     border-radius: var(--radius-md);

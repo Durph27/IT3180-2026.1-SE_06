@@ -19,6 +19,7 @@ import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
 import FixedFeesPage from './pages/FixedFeesPage'
+import TicketsPage from './pages/TicketsPage'
 import RoleGuard from './components/RoleGuard'
 import ForbiddenView from './components/ForbiddenView'
 import NotFoundView from './components/NotFoundView'
@@ -39,6 +40,7 @@ const PAGE_TITLES = {
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
   [ROUTES.adhocFees]: 'Phí phát sinh',
   [ROUTES.users]: 'Quản lý tài khoản',
+  [ROUTES.tickets]: 'Phản ánh',
 }
 
 // /quy-bao-tri?quy=… keeps working: same fund, now on the maintenance tab of "Phí phát sinh".
@@ -162,6 +164,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.residents} element={<ResidentManagement />} />
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
+              <Route path={ROUTES.tickets} element={<TicketsPage onBack={goToOverview} />} />
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
