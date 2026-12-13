@@ -56,7 +56,7 @@ The controller generators (`tools/sync_sprint1_contract.py`, `tools/sync_model_d
 
 So a new endpoint or field means: edit `docs/api/openapi.json` → add the controller binding by hand (the generator is missing) → add a **new** Flyway migration → implement/extend the handler+service → update `docs/api/endpoints.md`, `docs/api/design.md`, `docs/api/data-dictionary.md`. Never edit an already-applied migration (`V1`–`V4`); `V3__five_system_roles.sql` deliberately fails the upgrade if legacy roles such as `STAFF` still exist, and `V4` grants MANAGER the `user.read`/`user.write`/`user.manage` permissions.
 
-`x-implemented` marks shipped operations (currently 94 of 146). The flag was previously maintained by the missing generator, so set it by hand alongside new bindings. Unimplemented operations still exist in OpenAPI and fall through to 404.
+`x-implemented` marks shipped operations (currently 105 of 150). The flag was previously maintained by the missing generator, so set it by hand alongside new bindings. Unimplemented operations still exist in OpenAPI and fall through to 404.
 
 ## Domain conventions
 

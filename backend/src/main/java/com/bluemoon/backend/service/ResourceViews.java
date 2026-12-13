@@ -32,8 +32,9 @@ public class ResourceViews {
         if (!actor.scoped()) return true;
         String household = switch (model) {
             case "Household" -> text(row, "id");
-            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "PaymentIntent", "Vehicle" ->
+            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "PaymentIntent", "Vehicle", "Ticket" ->
                     text(row, "householdId");
+            case "TicketUpdate", "TicketAttachment" -> text(db.get("Ticket", row.get("ticketId")), "householdId");
             case "PaymentEvent" -> text(db.get("PaymentIntent", row.get("intentId")), "householdId");
             case "Invoice" -> text(db.get("HouseholdApartment", row.get("occupancyId")), "householdId");
             case "Receipt" -> text(db.get("Payment", row.get("paymentId")), "householdId");
@@ -90,6 +91,7 @@ public class ResourceViews {
             row.put("items", items);
         }
         if (model.equals("Payment")) row.put("allocations", db.where("PaymentAllocation", "paymentId", row.get("id")));
+        if (model.equals("Ticket")) row.put("attachments", db.where("TicketAttachment", "ticketId", row.get("id")));
         if (model.equals("MaintenanceRound")) row.put("allocations", db.where("MaintenanceAllocation", "roundId", row.get("id")));
         if (model.equals("MaintenanceFund")) {
             BigDecimal collected = BigDecimal.ZERO, expense = BigDecimal.ZERO;

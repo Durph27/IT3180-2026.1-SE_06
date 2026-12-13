@@ -313,9 +313,10 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | household_id | householdId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | created_by | createdBy | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | assigned_to | assignedTo | uuid FK | Có | Tham chiếu; kiểm tra quyền và tồn tại |
+| category | category | varchar(30) | Không | DATA_CORRECTION, INCIDENT, SERVICE, OTHER |
 | title | title | varchar(160) | Không |  |
 | description | description | text | Không |  |
-| status | status | varchar(20) | Không | OPEN, IN_PROGRESS, RESOLVED, CLOSED |
+| status | status | varchar(20) | Không | OPEN, IN_PROGRESS, RESOLVED, CLOSED, REJECTED |
 | created_at | createdAt | timestamptz | Không |  |
 
 ## ticket_update → TicketUpdate
@@ -325,9 +326,28 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | id | id | uuid PK | Không |  |
 | ticket_id | ticketId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
 | updated_by | updatedBy | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
-| new_status | newStatus | varchar(20) | Không | OPEN, IN_PROGRESS, RESOLVED, CLOSED |
+| new_status | newStatus | varchar(20) | Không | OPEN, IN_PROGRESS, RESOLVED, CLOSED, REJECTED |
 | comment | comment | text | Không |  |
 | created_at | createdAt | timestamptz | Không |  |
+
+## ticket_attachment → TicketAttachment
+
+| Cột ERD | JSON | Kiểu ERD | Nullable | Ghi chú |
+| --- | --- | --- | --- | --- |
+| id | id | uuid PK | Không |  |
+| ticket_id | ticketId | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
+| file_name | fileName | varchar(255) | Không | Đã bỏ đường dẫn và ký tự điều khiển |
+| content_type | contentType | varchar(100) | Không | image/jpeg, image/png, image/webp, application/pdf |
+| size_bytes | sizeBytes | integer | Không | 1–5 242 880 (5 MB) |
+| uploaded_by | uploadedBy | uuid FK | Không | Tham chiếu; kiểm tra quyền và tồn tại |
+| created_at | createdAt | timestamptz | Không |  |
+
+## ticket_attachment_content (chỉ lưu trữ, không có JSON)
+
+| Cột ERD | Kiểu ERD | Nullable | Ghi chú |
+| --- | --- | --- | --- |
+| attachment_id | uuid PK FK | Không | Tham chiếu ticket_attachment |
+| content | bytea | Không | Nội dung file; tách bảng để danh sách ticket không đọc file, pg_dump sao lưu cùng dữ liệu |
 
 ## role → Role
 

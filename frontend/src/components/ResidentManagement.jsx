@@ -58,7 +58,8 @@ function Management({ buildingWide }) {
 
   // --- Tab 1: Per-household management state (preserves household-scoped CRUD flow) ---
   const [householdResult, setHouseholdResult] = useState(null)
-  const [selected, setSelected] = useState('')
+  // ?ho=<householdId> (from "Mở hồ sơ nhân khẩu" on a data-correction ticket) preselects that household.
+  const [selected, setSelected] = useState(() => new URLSearchParams(globalThis.location?.search ?? '').get('ho') || '')
   const [selectedBuilding, setSelectedBuilding] = useState('')
   const [selectedFloor, setSelectedFloor] = useState('')
   const [selectedApartment, setSelectedApartment] = useState('')

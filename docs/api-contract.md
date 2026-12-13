@@ -1,7 +1,7 @@
 # BlueMoon — API contract
 
 Phiên bản `1.1.0-sprint1`, ngày 06/11/2026. Gồm 36 thực thể ERD 00–06 và 4 model
-bảo trì bổ sung; tổng 149 thao tác thiết kế. **Đã triển khai 133 thao tác** (theo `x-implemented`),
+bảo trì bổ sung; tổng 150 thao tác thiết kế. **Đã triển khai 140 thao tác** (theo `x-implemented`),
 gồm nghiệp vụ Sprint 1, hello/health và quản lý phương tiện (3.3.1.1), nhập và đối soát hóa đơn thu hộ (3.3.1.2). Xem [phạm vi bàn giao](sprint-1-hiep.md).
 OpenAPI dùng `x-implemented` để phân biệt từng endpoint; QR/ví và một số module
 vẫn ở mức thiết kế.
