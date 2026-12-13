@@ -9,7 +9,61 @@ Xem [tài liệu API contract](docs/api-contract.md) và [quy ước thiết k�
 khởi tạo admin, tích hợp API và kiểm thử. Các API khác còn ở mức thiết kế được
 phân biệt bằng `x-implemented` trong OpenAPI.
 
-## Yêu cầu
+## Khởi chạy nhanh bằng Docker Compose
+
+Chỉ cần Docker và Docker Compose v2 trở lên. File [compose.yaml](compose.yaml)
+khởi chạy PostgreSQL, backend và frontend trong ba container. Bạn có thể bỏ qua
+các bước cài Java, Maven, Node.js và PostgreSQL trên máy chủ.
+
+### 1. Cấu hình môi trường
+
+Tại thư mục chứa `compose.yaml`, nếu chưa có `.env`, hãy sao chép `.env.example` thành `.env`.
+
+```bash
+cp -n .env.example .env
+```
+
+Trong `.env`, đặt mật khẩu riêng cho `DB_PASSWORD`.
+Để tạo tài khoản admin khi bảng người dùng còn trống, đặt
+`BOOTSTRAP_ADMIN_PASSWORD` dài ít nhất 12 ký tự trước lần chạy đầu.
+
+### 2. Khởi chạy và kiểm tra
+
+```bash
+sudo docker compose up -d --build
+sudo docker compose ps
+sudo docker compose logs -f backend frontend
+```
+
+Lần đầu cần Internet để tải image và thư viện. Nhấn Ctrl+C để thoát xem log.
+
+Compose chỉ mở các cổng trên `127.0.0.1` của máy chạy Docker. Nếu chạy trên
+máy chủ từ xa, hãy mở một terminal trên máy cá nhân, thay `user@server` bằng
+tài khoản và địa chỉ SSH của máy chủ rồi giữ kết nối sau trong lúc sử dụng.
+
+```bash
+ssh -N -L 5173:127.0.0.1:5173 user@server
+```
+
+Mở <http://localhost:5173> và kiểm tra <http://localhost:5173/api/health>.
+Khi backend và database sẵn sàng, cả `status` và `database` đều trả về `UP`.
+
+### 3. Quản lý dịch vụ và dữ liệu
+
+- PostgreSQL 16 tự tạo database khi volume còn trống. Flyway tạo các bảng khi backend khởi động.
+- Trên máy host, cổng PostgreSQL và Spring Boot lấy từ `DB_PORT` và `SERVER_PORT`
+  trong `.env` (mặc định 5432 và 8088). Trong mạng Compose, backend luôn kết nối
+  đến `database:5432` và Vite chuyển tiếp `/api` đến `backend:8088`.
+- Vite tự cập nhật khi sửa mã frontend. Sau khi sửa Java, chạy
+  `docker compose up -d --build backend`.
+- Dừng bằng `docker compose down`. Dữ liệu PostgreSQL vẫn nằm trong volume.
+  Đổi `DB_PASSWORD` trong `.env` không đổi mật khẩu đã lưu trong PostgreSQL.
+- sử dụng `psql` bằng lệnh 
+```
+sudo docker compose exec database psql -U postgres -d bluemoon_db
+```
+
+## Yêu cầu khi chạy trực tiếp trên máy (không dùng Docker)
 
 - JDK 21 trở lên, cấu hình `JAVA_HOME` trỏ tới thư mục JDK.
 - Node.js 22.12+ (hoặc Node.js 24) và npm.

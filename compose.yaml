@@ -1,0 +1,52 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-bluemoon_db}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: .
+    depends_on:
+      database:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: database
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-bluemoon_db}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SERVER_PORT: "8088"
+      PDF_FONT_PATH: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8088}:8088"
+
+  frontend:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:8088
+      VITE_API_BASE_URL: /api
+    volumes:
+      - ./frontend:/app:ro
+      - frontend_modules:/app/node_modules
+    command: ["sh", "-c", "npm ci && exec npm run dev -- --host 0.0.0.0"]
+    ports:
+      - "127.0.0.1:5173:5173"
+
+volumes:
+  postgres_data:
+  frontend_modules:
