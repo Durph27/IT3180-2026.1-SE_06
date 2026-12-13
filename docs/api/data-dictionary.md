@@ -385,13 +385,14 @@ Nguồn HTTP: `docs/api/openapi.json`. Database Sprint 1 đối chiếu `docs/Bl
 | --- | --- | --- | --- | --- |
 | id | id | uuid PK | Không |  |
 | actor_id | actorId | uuid FK | Có | Tham chiếu; kiểm tra quyền và tồn tại |
-| action | action | varchar(40) | Không |  |
+| action | action | varchar(40) | Không | V13 ghi INSERT, UPDATE hoặc DELETE. Log cũ giữ nguyên action. |
 | entity_type | entityType | varchar(60) | Không |  |
 | entity_id | entityId | uuid | Không |  |
 | before_data | beforeData | text (JSON) | Có |  |
-| after_data | afterData | text (JSON) | Có |  |
+| after_data | afterData | text (JSON) | Có | Trạng thái mới đã che dữ liệu nhạy cảm. Có auditReason khi hủy bảng kê hoặc đảo thanh toán thủ công qua API. |
 | occurred_at | occurredAt | timestamptz | Không |  |
 | request_id | requestId | varchar(80) | Không |  |
+| database_user | — | name | Có | PostgreSQL V13, tài khoản đăng nhập CSDL khi trigger ghi log. Dữ liệu nội bộ, null với log cũ. |
 
 ## payment_intent → PaymentIntent
 

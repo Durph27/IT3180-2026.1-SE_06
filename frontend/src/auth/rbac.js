@@ -45,7 +45,7 @@ const feeCollectionView = finance.filter((permission) =>
 // ADMIN: system only. MANAGER: residence, accounts, read-only fees. ACCOUNTANT: all fee operations.
 // AUTHORITY: read-only residence lookup. RESIDENT: own household.
 export const ROLE_PERMISSIONS = Object.freeze({
-  ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage']),
+  ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage', 'audit.read']),
   MANAGER: Object.freeze([...new Set([
     ...residenceRead, ...residenceWrite, ...vehicles, ...feeCollectionView, ...accounts, ...ticketHandling,
   ])]),

@@ -70,6 +70,7 @@ for (const role of Object.keys(ROLE_PERMISSIONS)) {
     const dashboard = render(value, HomePage, { onNavigateToUsers() {} })
     for (const markup of [navbar, dashboard]) {
       assert.equal(markup.includes('Quản lý tài khoản'), ['ADMIN', 'MANAGER'].includes(role))
+      assert.equal(markup.includes('Nhật ký kiểm toán'), role === 'ADMIN')
     }
     assert.ok(!dashboard.includes('Trạng thái hạ tầng hệ thống'))
     assert.ok(!dashboard.includes('Phạm vi nghiệp vụ được cấp quyền'))
