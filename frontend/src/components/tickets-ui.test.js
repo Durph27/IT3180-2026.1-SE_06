@@ -29,6 +29,7 @@ const { default: ResidentTickets } = await server.ssrLoadModule('/src/components
 const { default: FamilyPage } = await server.ssrLoadModule('/src/pages/FamilyPage.jsx')
 const { default: TicketsPage } = await server.ssrLoadModule('/src/pages/TicketsPage.jsx')
 const { default: Navbar } = await server.ssrLoadModule('/src/components/Navbar.jsx')
+const { default: TicketHandleModal } = await server.ssrLoadModule('/src/components/tickets/TicketHandleModal.jsx')
 const { api } = await server.ssrLoadModule('/src/api/client.js')
 
 const RESIDENT_PERMISSIONS = ['household.read', 'household.family.write', 'occupancy.read', 'apartment.read', 'building.read',
@@ -281,4 +282,161 @@ test('the sidebar "Báo sai sót" opens a data-correction form for residents onl
   assert.equal(sent.householdId, 'hh-1')
   assert.equal(sent.category, 'DATA_CORRECTION')
   assert.equal(document.querySelector('dialog'), null)
+})
+
+const MANAGER_PERMISSIONS = ['ticket.read', 'ticket.write', 'ticket.update', 'ticket.assign', 'ticket.handle', 'user.read',
+  'household.read', 'occupancy.read', 'apartment.read']
+const managerAuth = () => makeAuth({ role: 'MANAGER', permissions: MANAGER_PERMISSIONS, householdIds: [] })
+const STAFF_USERS = [
+  { id: 'user-1', username: 'bql', displayName: 'Trần Quản Lý', status: 'ACTIVE', residentId: null },
+  { id: 'user-2', username: 'bql2', displayName: 'Lê Điều Phối', status: 'ACTIVE', residentId: null },
+  { id: 'user-acc', username: 'ketoan', displayName: 'Kế Toán', status: 'ACTIVE', residentId: null },
+  { id: 'user-res', username: 'cudan', displayName: 'Nguyễn Văn An', status: 'ACTIVE', residentId: 'r-head' },
+]
+
+function boardApi(tickets, extra = () => null) {
+  return (config) => {
+    const handled = extra(config)
+    if (handled) return handled
+    const { url, params = {} } = config
+    if (url === '/tickets' && config.method === 'get') {
+      const matching = tickets.filter((ticket) => (!params.status || ticket.status === params.status)
+        && (!params.category || ticket.category === params.category)
+        && (!params.assignedTo || ticket.assignedTo === params.assignedTo))
+      return makeResponse(config, { ...page(params.size === 1 ? matching.slice(0, 1) : matching), totalElements: matching.length })
+    }
+    if (url === '/users') return makeResponse(config, page(STAFF_USERS))
+    const roles = /^\/users\/(.+)\/roles$/.exec(url)
+    if (roles) return makeResponse(config, roles[1] === 'user-acc' ? [{ code: 'ACCOUNTANT' }] : [{ code: 'MANAGER' }])
+    if (url === '/occupancies') return makeResponse(config, page([{ id: 'o-1', householdId: 'hh-1', apartmentId: 'ap-1', validFrom: '2024-03-01', validTo: null }]))
+    if (url === '/apartments') return makeResponse(config, page([{ id: 'ap-1', code: 'A-1203' }]))
+    if (url === '/households/hh-1') return makeResponse(config, { id: 'hh-1', code: 'HK-00231' })
+    if (url === '/apartments/ap-1') return makeResponse(config, { id: 'ap-1', code: 'A-1203' })
+    return makeResponse(config, {}, 404)
+  }
+}
+
+const boardTicket = (overrides) => ({
+  id: 't-1', householdId: 'hh-1', createdBy: 'user-res', assignedTo: null, category: 'INCIDENT', status: 'OPEN',
+  title: 'Thang máy B kêu to', description: 'Kêu to khi qua tầng 10.', createdAt: '2026-12-12T02:14:00Z', attachments: [], ...overrides,
+})
+
+test('the board sees building-wide counts, names and apartments, and can filter the list', async () => {
+  const tickets = [
+    boardTicket({}),
+    boardTicket({ id: 't-2', category: 'DATA_CORRECTION', title: 'Sai sót thông tin: Lê Văn Cường' }),
+    boardTicket({ id: 't-3', status: 'IN_PROGRESS', assignedTo: 'user-2', title: 'Nước rò tầng hầm' }),
+    boardTicket({ id: 't-4', status: 'CLOSED', title: 'Wifi sảnh yếu' }),
+  ]
+  mockApi(boardApi(tickets))
+  await mount(h(TicketsPage, { onBack() {} }), managerAuth())
+  const text = document.body.textContent
+  assert.match(text, /Quản lý phản ánh/)
+  assert.doesNotMatch(text, /Phản ánh của tôi/)
+  const stat = (label) => [...document.querySelectorAll('section[aria-label="Thống kê phản ánh toàn tòa nhà"] > div')]
+    .find((card) => card.textContent.startsWith(label))?.textContent.slice(label.length)
+  assert.equal(stat('Chờ duyệt'), '2')
+  assert.equal(stat('Đang xử lý'), '1')
+  assert.equal(stat('Sai sót TT chờ duyệt'), '1')
+  assert.match(text, /A-1203/)
+  assert.match(text, /Lê Điều Phối/)
+  assert.match(text, /Chưa phân công/)
+  assert.match(text, /Xuất Excel \(4\)/)
+  const assignees = [...document.querySelectorAll('#ticket-filter-assignee option')].map((option) => option.textContent)
+  assert.deepEqual(assignees, ['Tất cả', 'Lê Điều Phối', 'Trần Quản Lý (bạn)'])
+
+  await setValue('#ticket-search', 'thang máy')
+  assert.equal(document.querySelectorAll('tbody tr').length, 1)
+  await setValue('#ticket-search', '')
+
+  await act(async () => {
+    const select = document.querySelector('#ticket-filter-status')
+    select.value = 'OPEN'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await settle()
+  const listCall = requests.filter((config) => config.url === '/tickets' && config.params.size === 100).at(-1)
+  assert.equal(listCall.params.status, 'OPEN')
+  assert.equal(document.querySelectorAll('tbody tr').length, 2)
+})
+
+test('the board sidebar shows Phản ánh without the resident report button', async () => {
+  mockApi(boardApi([]))
+  await mount(h(Navbar, { onNavigate() {}, onClose() {} }), managerAuth())
+  assert.ok([...document.querySelectorAll('a')].some((link) => link.textContent === 'Phản ánh'))
+  assert.equal(button('Báo sai sót'), undefined)
+})
+
+async function mountHandle(ticket, updates = []) {
+  const state = { ticket: { ...ticket }, updates: [...updates] }
+  mockApi(boardApi([], (config) => {
+    if (config.url === `/tickets/${ticket.id}` ) return makeResponse(config, state.ticket)
+    if (config.url === `/tickets/${ticket.id}/updates` && config.method === 'get') return makeResponse(config, page(state.updates))
+    if (config.url === `/tickets/${ticket.id}/updates` && config.method === 'post') {
+      const sent = body(config)
+      state.ticket = { ...state.ticket, status: sent.newStatus }
+      state.updates.push({ id: `u-${state.updates.length}`, updatedBy: 'user-1', newStatus: sent.newStatus, comment: sent.comment, createdAt: '2026-12-12T03:00:00Z' })
+      return makeResponse(config, state.updates.at(-1), 201)
+    }
+    if (config.url === `/tickets/${ticket.id}/assignee`) {
+      state.ticket = { ...state.ticket, assignedTo: body(config).assignedTo, status: state.ticket.status === 'OPEN' ? 'IN_PROGRESS' : state.ticket.status }
+      return makeResponse(config, state.ticket)
+    }
+    return null
+  }))
+  const messages = []
+  const staff = { names: new Map(STAFF_USERS.map((user) => [user.id, user.displayName])), handlers: STAFF_USERS.slice(0, 2), error: '' }
+  await mount(h(TicketHandleModal, { ticketId: ticket.id, placeLabel: 'Căn A-1203', staff, onClose() {}, onChanged: (message) => messages.push(message) }), managerAuth())
+  return { state, messages }
+}
+
+const posted = () => requests.filter((config) => config.method === 'post').map(body)
+
+test('handling a data correction: open the household, accept it, then reject only with a reason', async () => {
+  const { state, messages } = await mountHandle(boardTicket({ category: 'DATA_CORRECTION', title: 'Sai sót thông tin: Lê Văn Cường' }), [
+    { id: 'u-0', updatedBy: 'user-res', newStatus: 'OPEN', comment: 'Đã tiếp nhận phản ánh.', createdAt: '2026-12-12T02:14:00Z' },
+  ])
+  const text = document.body.textContent
+  assert.match(text, /HK-00231/)
+  assert.match(text, /Cư dân · Nguyễn Văn An/)
+  assert.equal([...document.querySelectorAll('a')].find((link) => link.textContent.includes('Mở hồ sơ nhân khẩu')).getAttribute('href'), '/nhan-khau?ho=hh-1')
+
+  await click(button('Duyệt & nhận xử lý'))
+  assert.deepEqual(posted()[0], { newStatus: 'IN_PROGRESS', comment: 'Ban quản trị đã tiếp nhận và đang xử lý.' })
+  assert.equal(state.ticket.status, 'IN_PROGRESS')
+  assert.match(messages[0], /duyệt/)
+  assert.ok(button('Đã giải quyết'))
+
+  await click(button('Từ chối'))
+  assert.match(document.body.textContent, /cư dân sẽ thấy lý do này/)
+  const rejectForm = [...document.querySelectorAll('form')].find((form) => form.querySelector('[name="reason"]'))
+  await act(async () => rejectForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await settle()
+  assert.match(document.body.textContent, /Vui lòng nhập lý do từ chối/)
+  assert.equal(posted().length, 1)
+  await setValue('textarea[name="reason"]', 'Giấy tờ không khớp CCCD đã đăng ký.')
+  await act(async () => rejectForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await settle()
+  assert.deepEqual(posted()[1], { newStatus: 'REJECTED', comment: 'Giấy tờ không khớp CCCD đã đăng ký.' })
+  assert.match(document.body.textContent, /Lý do từ chối.*Giấy tờ không khớp/)
+  assert.equal(button('Gửi ghi chú'), undefined, 'a rejected ticket is final')
+})
+
+test('handling: take the ticket yourself, and reopening a resolved ticket needs a note', async () => {
+  const { state } = await mountHandle(boardTicket({}))
+  await click(button('Giao cho tôi'))
+  const assign = requests.find((config) => config.method === 'put')
+  assert.deepEqual(body(assign), { assignedTo: 'user-1' })
+  assert.equal(state.ticket.status, 'IN_PROGRESS')
+  assert.equal(button('Giao cho tôi'), undefined)
+
+  await act(async () => root.unmount()); root = null; requests = []
+  document.body.innerHTML = ''
+  await mountHandle(boardTicket({ status: 'RESOLVED', assignedTo: 'user-1' }))
+  await click(button('Mở lại'))
+  assert.match(document.body.textContent, /ghi lý do/)
+  assert.equal(posted().length, 0)
+  await setValue('textarea[name="comment"]', 'Cư dân báo đèn lại hỏng.')
+  await click(button('Mở lại'))
+  assert.deepEqual(posted()[0], { newStatus: 'IN_PROGRESS', comment: 'Cư dân báo đèn lại hỏng.' })
 })

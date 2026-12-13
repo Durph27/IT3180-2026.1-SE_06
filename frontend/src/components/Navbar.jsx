@@ -34,7 +34,9 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canReadBilling = [undefined, ...householdIds].some((householdId) => hasPermission('invoice.read', { householdId }) && hasPermission('billing-period.read', { householdId }))
   const canReadPayments = [undefined, ...householdIds].some((householdId) => hasPermission('payment.read', { householdId }))
   const showFamily = hasRole('RESIDENT') && hasPermission('household.read', { householdId: householdIds[0] })
-  const showTickets = hasRole('RESIDENT') && householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
+  const showTickets = hasRole('RESIDENT')
+    ? householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
+    : hasPermission('ticket.handle') && hasPermission('ticket.read')
   const canViewApartments = hasPermission('apartment.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
   // Residents read fee types only to classify their bills; the price list is a staff page.

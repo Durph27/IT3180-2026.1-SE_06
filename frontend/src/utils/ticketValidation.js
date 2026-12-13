@@ -1,4 +1,5 @@
 // Pure helpers for resident tickets (US04, US17-US19). Limits mirror docs/api/openapi.json and TicketService.
+import { formatDateTimeVietnam } from './maintenanceUtils.js'
 
 export const TITLE_MAX = 160
 export const DESCRIPTION_MAX = 4000
@@ -160,4 +161,44 @@ export function rejectionReason(updates) {
 
 export function isPreviewableImage(contentType) {
   return contentType === 'image/jpeg' || contentType === 'image/png' || contentType === 'image/webp'
+}
+
+// The board list loads at most this many tickets; counts still come from the server totals.
+export const MANAGEMENT_LIMIT = 1000
+
+/** Board messages after a status move, keyed by from→to. */
+export function transitionNotice(from, to) {
+  if (to === 'IN_PROGRESS') return from === 'RESOLVED' ? 'Đã mở lại phản ánh.' : 'Đã duyệt và nhận xử lý phản ánh.'
+  return {
+    RESOLVED: 'Đã đánh dấu phản ánh đã giải quyết. Cư dân sẽ được mời xác nhận.',
+    CLOSED: 'Đã đóng phản ánh.',
+    REJECTED: 'Đã từ chối phản ánh. Cư dân sẽ thấy lý do từ chối.',
+  }[to] ?? 'Đã cập nhật phản ánh.'
+}
+
+/** Accounts that can take a ticket: active staff (no resident link) holding the board role. */
+export function ticketHandlers(users, rolesByUser) {
+  return users
+    .filter((user) => user.status === 'ACTIVE' && !user.residentId)
+    .filter((user) => (rolesByUser[user.id] ?? []).some((role) => role.code === 'MANAGER'))
+    .sort((a, b) => String(a.displayName).localeCompare(String(b.displayName), 'vi'))
+}
+
+/** One "Phản ánh" sheet for downloadXlsx, in the order the board sees the list. */
+export function ticketExportSheet(tickets, { placeOf = () => '', nameOf = () => '' } = {}) {
+  return {
+    name: 'Phản ánh',
+    headers: ['Ngày gửi', 'Căn hộ', 'Tiêu đề', 'Loại', 'Trạng thái', 'Người gửi', 'Người xử lý', 'Số file minh chứng', 'Nội dung'],
+    rows: tickets.map((ticket) => [
+      formatDateTimeVietnam(ticket.createdAt),
+      placeOf(ticket.householdId) || '',
+      ticket.title,
+      categoryLabel(ticket.category),
+      statusInfo(ticket.status).label,
+      nameOf(ticket.createdBy) || '',
+      ticket.assignedTo ? nameOf(ticket.assignedTo) || '' : 'Chưa phân công',
+      ticket.attachments?.length ?? 0,
+      ticket.description,
+    ]),
+  }
 }

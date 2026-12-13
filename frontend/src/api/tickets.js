@@ -9,7 +9,8 @@ export async function listTicketsApi(params = {}, signal) {
   return data
 }
 
-export async function getAllTicketsApi(params = {}, signal) {
+/** Newest tickets first, page by page; stops at `limit` so a busy building cannot load without end. */
+export async function getAllTicketsApi(params = {}, signal, limit = Infinity) {
   const rows = []
   let page = 0
   let totalPages = 1
@@ -18,8 +19,19 @@ export async function getAllTicketsApi(params = {}, signal) {
     rows.push(...(data.content ?? []))
     totalPages = data.totalPages ?? 1
     page += 1
-  } while (page < totalPages)
-  return rows
+  } while (page < totalPages && rows.length < limit)
+  return rows.slice(0, limit)
+}
+
+/** Building-wide counts per status, plus data corrections still waiting, read from page totals only. */
+export async function getTicketCountsApi(signal) {
+  const total = (params) => listTicketsApi({ ...params, page: 0, size: 1 }, signal).then((data) => data.totalElements ?? 0)
+  const statuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'REJECTED', 'CLOSED']
+  const [values, openCorrections] = await Promise.all([
+    Promise.all(statuses.map((status) => total({ status }))),
+    total({ status: 'OPEN', category: 'DATA_CORRECTION' }),
+  ])
+  return { ...Object.fromEntries(statuses.map((status, index) => [status, values[index]])), openCorrections }
 }
 
 export async function getTicketApi(id, signal) {

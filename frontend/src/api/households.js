@@ -25,6 +25,12 @@ export function getActiveOccupanciesApi(at, signal) {
   return fetchAll('/occupancies', { at }, signal)
 }
 
+/** Apartments one household occupies on `at`: a handful of rows, unlike the building-wide list. */
+export async function getHouseholdOccupanciesApi(householdId, at, signal) {
+  const response = await api.get('/occupancies', { params: { householdId, at, page: 0, size: 20 }, signal })
+  return response.data.content ?? []
+}
+
 export async function createHouseholdApi(code) {
   const response = await api.post('/households', { code: code.trim() })
   return response.data

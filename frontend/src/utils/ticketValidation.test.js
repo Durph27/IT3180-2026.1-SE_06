@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   addFiles,
+  ticketExportSheet,
+  ticketHandlers,
+  transitionNotice,
   allowedTransitions,
   countByStatus,
   dataCorrectionTitle,
@@ -92,4 +95,29 @@ test('labels, counts, filters and rejection reasons', () => {
     { newStatus: 'REJECTED', comment: 'Không thuộc phạm vi BQL' },
   ]), 'Không thuộc phạm vi BQL')
   assert.equal(rejectionReason([]), '')
+})
+
+test('board helpers: who can take a ticket, notices per move and the Excel sheet', () => {
+  const users = [
+    { id: 'u-b', displayName: 'Bùi Quản Lý', status: 'ACTIVE', residentId: null },
+    { id: 'u-a', displayName: 'An Quản Lý', status: 'ACTIVE', residentId: null },
+    { id: 'u-locked', displayName: 'Khóa', status: 'LOCKED', residentId: null },
+    { id: 'u-acc', displayName: 'Kế toán', status: 'ACTIVE', residentId: null },
+    { id: 'u-res', displayName: 'Cư dân', status: 'ACTIVE', residentId: 'r-1' },
+  ]
+  const manager = [{ code: 'MANAGER' }]
+  const roles = { 'u-a': manager, 'u-b': manager, 'u-locked': manager, 'u-acc': [{ code: 'ACCOUNTANT' }], 'u-res': manager }
+  assert.deepEqual(ticketHandlers(users, roles).map((user) => user.id), ['u-a', 'u-b'])
+
+  assert.match(transitionNotice('OPEN', 'IN_PROGRESS'), /duyệt/)
+  assert.match(transitionNotice('RESOLVED', 'IN_PROGRESS'), /mở lại/)
+  assert.match(transitionNotice('IN_PROGRESS', 'REJECTED'), /lý do/)
+
+  const sheet = ticketExportSheet([
+    { householdId: 'hh-1', createdBy: 'u-res', assignedTo: null, category: 'DATA_CORRECTION', status: 'OPEN', title: 'Sai ngày sinh', description: 'Đúng là 1998', createdAt: '2026-12-10T03:02:00Z', attachments: [{}, {}] },
+  ], { placeOf: () => 'Căn A-1203', nameOf: (id) => ({ 'u-res': 'Nguyễn Văn An' })[id] })
+  assert.equal(sheet.name, 'Phản ánh')
+  assert.equal(sheet.headers.length, sheet.rows[0].length)
+  assert.deepEqual(sheet.rows[0].slice(1), ['Căn A-1203', 'Sai ngày sinh', 'Sai sót thông tin', 'Chờ duyệt', 'Nguyễn Văn An', 'Chưa phân công', 2, 'Đúng là 1998'])
+  assert.match(sheet.rows[0][0], /10\/12\/2026/)
 })
