@@ -328,6 +328,16 @@ export default function HomePage() {
             : 'Theo dõi lịch sử thu tiền và biên lai điện tử.',
       })
     }
+    if (buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))) {
+      links.push({
+        key: 'reports',
+        to: ROUTES.reports,
+        title: 'Báo cáo tài chính',
+        description: hasPermission('report.export')
+          ? 'Thống kê doanh thu, nợ đọng và xuất báo cáo CSV/Excel.'
+          : 'Theo dõi tổng thu, nợ đọng và đóng góp tự nguyện.',
+      })
+    }
     if (canViewFees) {
       links.push({
         key: 'fees',

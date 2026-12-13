@@ -33,7 +33,7 @@ DB_PORT=5432
 DB_NAME=bluemoon_db
 DB_USERNAME=postgres
 DB_PASSWORD=YOUR_POSTGRES_PASSWORD
-SERVER_PORT=8080
+SERVER_PORT=8088
 CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
 
@@ -42,7 +42,7 @@ hoặc `backend/`. Dùng cú pháp Java properties: không bọc giá trị bằ
 nếu mật khẩu chứa dấu `\`, ghi thành `\\`. Biến môi trường hệ điều hành được ưu
 tiên hơn file. Không commit `.env`.
 
-`frontend/.env` mặc định gọi `/api`, chuyển tiếp đến `http://localhost:8080`.
+`frontend/.env` mặc định gọi `/api`, chuyển tiếp đến `http://localhost:8088`.
 Nếu đổi cổng backend, sửa `BACKEND_URL` ở file này và khởi động lại Vite.
 Biến `VITE_` công khai trong trình duyệt; không đặt mật khẩu tại đó.
 
@@ -78,8 +78,8 @@ macOS/Linux: `cd backend && ./mvnw spring-boot:run`.
 Kiểm tra từ terminal khác:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/hello
-Invoke-RestMethod http://localhost:8080/api/health
+Invoke-RestMethod http://localhost:8088/api/hello
+Invoke-RestMethod http://localhost:8088/api/health
 ```
 
 Health trả `status=UP`, `database=UP` mới xác nhận PostgreSQL thật vì backend
@@ -193,7 +193,7 @@ tools/
 - Connection refused: kiểm tra service PostgreSQL, DB_HOST, DB_PORT.
 - Password authentication failed: kiểm tra DB_USERNAME, DB_PASSWORD.
 - Database does not exist: tạo database hoặc sửa DB_NAME.
-- Frontend chưa kết nối: kiểm tra backend 8080, BACKEND_URL, tải lại trang.
+- Frontend chưa kết nối: kiểm tra backend 8088, BACKEND_URL, tải lại trang.
 - Cổng 5173 bị chiếm: dừng tiến trình khác hoặc đổi cổng Vite và cập nhật CORS.
 - Health HTTP 503: API còn chạy nhưng truy vấn database thất bại; kiểm tra log backend.
 

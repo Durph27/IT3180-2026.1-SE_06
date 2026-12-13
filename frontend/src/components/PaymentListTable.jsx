@@ -114,6 +114,27 @@ export default function PaymentListTable({
         </div>
       )
     }
+    if (channel === 'QR') {
+      return (
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-200">
+            {PAYMENT_CHANNEL_LABELS.QR}
+          </span>
+          {externalRef && (
+            <span className="font-mono text-[11px] text-slate-500" title={`Mã GD: ${externalRef}`}>
+              Mã: {externalRef}
+            </span>
+          )}
+        </div>
+      )
+    }
+    if (channel === 'EWALLET') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700 border border-purple-200">
+          {PAYMENT_CHANNEL_LABELS.EWALLET}
+        </span>
+      )
+    }
     return <span className="text-xs text-slate-600">{channel}</span>
   }
 
@@ -154,6 +175,7 @@ export default function PaymentListTable({
             <option value="ALL">Tất cả phương thức</option>
             <option value="CASH">Tiền mặt</option>
             <option value="BANK_TRANSFER">Chuyển khoản</option>
+            <option value="QR">Quét mã VietQR</option>
           </select>
 
           <select
@@ -308,7 +330,7 @@ function PaymentRowGroup({
           {formatDateTime(payment.paidAt)}
         </td>
         <td data-label="Người thu" className="text-slate-700 text-xs font-medium">
-          {payment.recordedBy || '—'}
+          {payment.recordedBy || (payment.channel === 'QR' ? 'Hệ thống (VietQR)' : '—')}
         </td>
         <td data-label="Số tiền" className="text-right! font-bold text-slate-900 whitespace-nowrap">
           <span className={isVoided ? 'line-through text-slate-400' : 'text-emerald-700'}>

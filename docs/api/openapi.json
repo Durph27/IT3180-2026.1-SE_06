@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8080/api",
+      "url": "http://localhost:8088/api",
       "description": "Local; frontend dùng /api qua Vite proxy"
     }
   ],
@@ -9932,8 +9932,8 @@
           }
         },
         "x-permission": "payment-intent.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -10003,7 +10003,7 @@
           }
         },
         "x-permission": "payment-intent.create",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -10014,7 +10014,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/payment-intents/{id}": {
@@ -10083,8 +10083,8 @@
           }
         },
         "x-permission": "payment-intent.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/payment-intents/{id}/cancel": {
@@ -10153,7 +10153,7 @@
           }
         },
         "x-permission": "payment-intent.create",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -10164,7 +10164,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/payment-intents/{id}/events": {
@@ -10242,8 +10242,8 @@
           }
         },
         "x-permission": "payment-event.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/payment-gateways/{providerCode}/events": {
@@ -10320,7 +10320,7 @@
           }
         },
         "x-permission": "GATEWAY_SIGNATURE",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "gatewaySignature": []
@@ -10336,7 +10336,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/reports/revenue": {
@@ -10414,8 +10414,8 @@
           }
         },
         "x-permission": "report.revenue",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/revenue/export": {
@@ -10502,8 +10502,8 @@
           }
         },
         "x-permission": "report.export",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/debts": {
@@ -10588,8 +10588,8 @@
           }
         },
         "x-permission": "report.debts",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/debts/export": {
@@ -10674,8 +10674,8 @@
           }
         },
         "x-permission": "report.export",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/contributions": {
@@ -10760,8 +10760,8 @@
           }
         },
         "x-permission": "report.contributions",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/contributions/export": {
@@ -10846,8 +10846,8 @@
           }
         },
         "x-permission": "report.export",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/collections": {
@@ -10932,8 +10932,8 @@
           }
         },
         "x-permission": "report.collections",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/reports/collections/export": {
@@ -11018,8 +11018,8 @@
           }
         },
         "x-permission": "report.export",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/hello": {
