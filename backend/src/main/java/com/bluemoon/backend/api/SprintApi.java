@@ -93,7 +93,8 @@ public class SprintApi {
     }
     private Object dispatch(String method,String path,Map<String,String> ids,Map<String,String> query,Map<String,Object> b,HttpServletRequest req,Actor actor) {
         String root=path.split("/")[1],id=ids.get("id"),model=MODELS.get(root);
-        if(root.equals("auth"))return handle(method,path,ids,b,req,actor);
+        if(root.equals("auth") || root.equals("notices") || root.equals("notice-recipients") || path.startsWith("/me/notice-recipients"))
+            return handle(method,path,ids,b,req,actor);
         if(method.equals("GET")) {
             if(path.endsWith("/expenses")){views.get("MaintenanceFund",id,actor);return views.list("MaintenanceExpense",db.where("MaintenanceExpense","fundId",id),query,actor);}
             if(path.endsWith("/events")){views.get("PaymentIntent",id,actor);return views.list("PaymentEvent",db.where("PaymentEvent","intentId",id),query,actor);}

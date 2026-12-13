@@ -27,6 +27,7 @@ const finance = [
   'utility-bill.read', 'utility-bill.write', 'reconciliation.read', 'reconciliation.write', 'reconciliation.confirm',
 ]
 const resident = [
+  'notice.read',
   'building.read', 'apartment.read', 'household.read', 'occupancy.read',
   'resident.read', 'residence-change.read', 'residence-change.write', 'household.family.write',
   'invoice.read', 'payment.read', 'receipt.read', 'payment-intent.read',
@@ -42,10 +43,10 @@ const feeCollectionView = finance.filter((permission) =>
   || /^report\.(?!export$)/.test(permission)
 )
 
-// ADMIN: system only. MANAGER: residence, accounts, read-only fees. ACCOUNTANT: all fee operations.
+// ADMIN: system and building notices. MANAGER: residence, accounts, read-only fees. ACCOUNTANT: all fee operations.
 // AUTHORITY: read-only residence lookup. RESIDENT: own household.
 export const ROLE_PERMISSIONS = Object.freeze({
-  ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage']),
+  ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage', 'notice.write', 'notice.delivery.read']),
   MANAGER: Object.freeze([...new Set([
     ...residenceRead, ...residenceWrite, ...vehicles, ...feeCollectionView, ...accounts, ...ticketHandling,
   ])]),
@@ -61,7 +62,7 @@ export function hasRole(roles, roleCode) {
 
 /**
  * Deny by default. Non-resident roles use building-wide scope; resident grants
- * require an explicit household belonging to the authenticated profile.
+ * require an owned household except for the personal notification inbox.
  * Multiple roles are additive, matching the backend Actor scope model.
  */
 export function canAccess(profile, permission, { householdId } = {}) {
@@ -70,7 +71,7 @@ export function canAccess(profile, permission, { householdId } = {}) {
 
   return Object.entries(ROLE_PERMISSIONS).some(([role, allowed]) => {
     if (!hasRole(profile.roles, role) || !allowed.includes(permission)) return false
-    if (role !== 'RESIDENT') return true
+    if (role !== 'RESIDENT' || permission === 'notice.read') return true
     return typeof householdId === 'string' && householdId.length > 0
       && Array.isArray(profile.householdIds) && profile.householdIds.includes(householdId)
   })

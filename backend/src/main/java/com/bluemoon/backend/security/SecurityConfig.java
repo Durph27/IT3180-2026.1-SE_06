@@ -20,6 +20,8 @@ public class SecurityConfig {
     }
     @Bean SecurityFilterChain security(HttpSecurity http,IdentityService identities,ApiErrors errors) throws Exception {
         var bearer=new OncePerRequestFilter() {
+            // The async dispatch completing an inbox long poll needs the same bearer checks.
+            @Override protected boolean shouldNotFilterAsyncDispatch() { return false; }
             @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain) throws ServletException,IOException {
                 errors.requestId(req,res);
                 if(req.getMethod().equals("OPTIONS") || List.of("/api/auth/login","/api/auth/register","/api/health","/api/hello","/api/webhooks/sepay").contains(req.getServletPath()) || req.getServletPath().startsWith("/api/payment-gateways/")) {chain.doFilter(req,res);return;}

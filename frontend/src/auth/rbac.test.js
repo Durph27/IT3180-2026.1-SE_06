@@ -55,6 +55,9 @@ const matrix = [
   ['reconciliation.write',      0,    0,       1,         0,       0],
   ['reconciliation.confirm',    0,    0,       1,         0,       0],
   ['payment-intent.create',     0,    0,       0,         1,       0],
+  ['notice.read',                0,    0,       0,         1,       0],
+  ['notice.write',               1,    0,       0,         0,       0],
+  ['notice.delivery.read',       1,    0,       0,         0,       0],
   ['ticket.read',               0,    1,       0,         1,       0],
   ['ticket.write',              0,    1,       0,         1,       0],
   ['ticket.update',             0,    1,       0,         1,       0],
@@ -114,8 +117,12 @@ test('anonymous, loading, logged-out and incomplete profiles fail closed', () =>
   }
 })
 
-test('resident grants require an explicit owned household for every permitted action', () => {
-  for (const permission of ROLE_PERMISSIONS.RESIDENT) {
+test('the personal inbox is independent of household membership', () => {
+  assert.equal(canAccess(profile('RESIDENT', { householdIds: [] }), 'notice.read'), true)
+})
+
+test('resident household grants require an explicit owned household', () => {
+  for (const permission of ROLE_PERMISSIONS.RESIDENT.filter((grant) => grant !== 'notice.read')) {
     assert.equal(canAccess(profile('RESIDENT'), permission, { householdId: 'household-1' }), true)
     for (const householdId of [undefined, null, '', 'household-2', 1]) {
       assert.equal(canAccess(profile('RESIDENT'), permission, { householdId }), false)

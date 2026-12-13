@@ -98,11 +98,11 @@ tra nghiệp vụ. Vai trò khởi tạo đề xuất:
 
 | Role | Nhóm quyền seed | Phạm vi |
 | --- | --- | --- |
-| ADMIN (Quản trị hệ thống) | user.read/write/manage, role.read/write, rbac.manage, audit.read | Hệ thống; không xem cư trú, không xem phí |
-| MANAGER (Ban quản trị) | Toàn bộ cư trú (tòa nhà, căn hộ, hộ, nhân khẩu, biến động, xe); xem thu phí: mọi quyền `.read` của biểu phí/kỳ thu/bảng kê/thanh toán/biên lai/quỹ bảo trì/đóng góp và report (trừ export); user.read/write/manage; notice và ticket | Chung cư; không tạo/phát hành/khóa kỳ thu, không lập bảng kê, không thu tiền, không gán vai trò |
-| ACCOUNTANT (Kế toán) | Toàn bộ nghiệp vụ phí: biểu phí, tạo/phát hành/khóa kỳ thu, lập bảng kê, thu tiền, biên lai, báo cáo, quỹ bảo trì, đóng góp, thu hộ, đối soát; notice.read/remind; building.read, apartment.read, household.read, occupancy.read làm ngữ cảnh | Chung cư; không đọc nhân khẩu, thành viên hộ hay biến động cư trú |
+| ADMIN (Quản trị hệ thống) | user.read/write/manage, role.read/write, rbac.manage, audit.read, notice.write, notice.delivery.read | Hệ thống; không xem cư trú, không xem phí |
+| MANAGER (Ban quản trị) | Toàn bộ cư trú (tòa nhà, căn hộ, hộ, nhân khẩu, biến động, xe); xem thu phí: mọi quyền `.read` của biểu phí/kỳ thu/bảng kê/thanh toán/biên lai/quỹ bảo trì/đóng góp và report (trừ export); user.read/write/manage; ticket | Chung cư; không tạo/phát hành/khóa kỳ thu, không lập bảng kê, không thu tiền, không gán vai trò |
+| ACCOUNTANT (Kế toán) | Toàn bộ nghiệp vụ phí: biểu phí, tạo/phát hành/khóa kỳ thu, lập bảng kê, thu tiền, biên lai, báo cáo, quỹ bảo trì, đóng góp, thu hộ, đối soát; notice.remind; building.read, apartment.read, household.read, occupancy.read làm ngữ cảnh | Chung cư; không đọc nhân khẩu, thành viên hộ hay biến động cư trú |
 | AUTHORITY | building.read, apartment.read, household.read, occupancy.read, resident.read, resident.identity.read, residence-change.read | Tra cứu cư trú toàn chung cư; không ghi và không xem tài chính |
-| RESIDENT | Đọc dữ liệu hộ/căn hộ/cư trú/xe/phí/kỳ/bảng kê/đóng góp/thu hộ/thanh toán; residence-change.read/write, contribution.read/write, payment-intent.read/create, notice.read, ticket.read/write/update | Hộ của tài khoản |
+| RESIDENT | Đọc dữ liệu hộ/căn hộ/cư trú/xe/phí/kỳ/bảng kê/đóng góp/thu hộ/thanh toán; residence-change.read/write, contribution.read/write, payment-intent.read/create, notice.read, ticket.read/write/update | Hộ của tài khoản và hộp thư cá nhân |
 
 Bảng là trần quyền (`security/RolePolicy`): seed cấp đúng tập này, mỗi lần khởi
 động thu hồi grant nằm ngoài trần, và PUT /roles/{id}/permissions chỉ được thu hẹp
@@ -114,7 +114,7 @@ hiện tại. User nhân viên residentId null vẫn đăng nhập được. Inv
 kiểm tra hộ qua occupancy; householdId từ client không chứng minh quyền.
 Khi membership kết thúc, cư dân mất quyền hộ, quản lý hỗ trợ tra cứu lịch sử.
 Lọc phạm vi trước đếm và phân trang. Che identityNo của người khác trừ chính
-chủ hoặc resident.identity.read. Thông báo chỉ người nhận hoặc notice.write;
+chủ hoặc resident.identity.read. Thông báo chỉ người nhận hoặc ADMIN có notice.delivery.read,
 đánh dấu đọc chỉ user chủ recipient. Cư dân chỉ ticket của hộ. Không có vai trò STAFF. Ngoài phạm vi xem trả 404. Audit chỉ audit.read được xem sau khi che.
 
 ## 4. Căn hộ và cư trú
@@ -363,12 +363,42 @@ khác ID nhưng cùng transaction/amount/currency là DUPLICATE, khác tham chi�
 
 ## 9. Thông báo và ticket
 
+### US15 và US16
+
+Chỉ ADMIN gửi, cập nhật và xem lịch sử. POST /notices yêu cầu Idempotency-Key, title
+(1–160 ký tự), body (1–5000 ký tự) và noticeType (GENERAL, POWER, WATER hoặc URGENT).
+Hệ thống chốt danh sách tài khoản ACTIVE có vai trò RESIDENT tại thời điểm gửi,
+kể cả người chưa liên kết hộ. Mỗi tài khoản nhận đúng một bản IN_APP. Khi không
+có người nhận, API trả 422. Nội dung và người nhận được lưu cùng giao dịch.
+
+Lịch sử hiển thị recipientCount và readCount của phiên bản hiện tại.
+PUT /notices/{id} nhận Idempotency-Key, các trường như khi tạo và version hiện tại.
+Nếu version cũ, API trả 409. Nếu dữ liệu không đổi, API giữ nguyên trạng thái đọc.
+Khi sửa, hệ thống giữ nguyên ID, createdAt và danh sách người nhận ban đầu,
+tăng version, ghi updatedAt, cập nhật sentAt và đặt readAt về null.
+Cả hai danh sách hỗ trợ page, size và q (tìm theo tiêu đề), sắp xếp theo lần gửi
+hoặc cập nhật mới nhất. Hộp thư nhận thêm unread=true.
+
+Chuông gọi GET /me/notice-recipients/summary để nhận total, unread và revision.
+revision là tổng version của các tin trong hộp thư nên thay đổi cả khi số tin
+chưa đọc giữ nguyên. Khi đánh dấu đã đọc, giao diện gửi tham số version của tin
+hoặc revision của hộp thư nếu đánh dấu tất cả. API trả 409 nếu bản đã xem bị
+thay đổi trước khi ghi nhận trạng thái đọc.
+
+Gửi lại ba giá trị của summary để chờ thay đổi tối đa 25 giây. Sau commit hoặc khi hết hạn, máy chủ
+trả 204 để trình duyệt kết nối lại. Trên nhiều instance, tín hiệu tức thời chỉ
+đến kết nối cùng instance, các kết nối khác cập nhật ở lần truy vấn kế tiếp.
+
+### Thiết kế mở rộng cho nhắc phí và kênh khác (chưa triển khai)
+
 Notice/recipients nguyên tử, gửi outbox sau commit; unique(noticeId,userId,channel).
 FEE_REMINDER bắt buộc periodId; reminderKey theo kỳ/hộ/ngày VN, tối đa một
 notice/hộ/ngày còn nợ. PENDING → SENT/FAILED, tổng attempts tối đa 5, backoff
 1/5/15/60 phút, retry thủ công cùng giới hạn. Kênh chưa cấu hình không báo SENT.
 IN_APP SENT là đã trong hộp thư, không đồng nghĩa đọc; chủ user ghi readAt lần
 đầu, gọi lại giữ nguyên. Không lộ nợ hộ khác trong thông báo.
+
+### Phản ánh
 
 Ticket OPEN → IN_PROGRESS → RESOLVED → CLOSED; từ OPEN hoặc IN_PROGRESS người có
 ticket.handle có thể từ chối (REJECTED, comment là lý do). Người có ticket.handle
