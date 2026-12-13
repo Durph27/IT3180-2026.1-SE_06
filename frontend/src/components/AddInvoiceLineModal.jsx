@@ -7,6 +7,9 @@ import { BASIS_SIMPLE } from '../utils/feeValidation'
 import { numberToVietnameseWords } from '../utils/paymentUtils'
 import { XIcon, AlertTriangleIcon, PlusIcon } from './Icons'
 
+// Parking and pass-through utility fees come only from invoice generation (per vehicle, per imported bill).
+const AUTOMATIC_BASES = ['PER_VEHICLE', 'ACTUAL']
+
 export default function AddInvoiceLineModal({
   isOpen,
   invoice,
@@ -22,7 +25,11 @@ export default function AddInvoiceLineModal({
   const quantityId = useId()
   const unitPriceId = useId()
 
-  const activeFeeTypes = useMemo(() => feeTypes.filter((f) => f.active), [feeTypes])
+  // Parking lines need a vehicle the accountant cannot see; invoice generation adds them per vehicle.
+  const activeFeeTypes = useMemo(() => feeTypes.filter((f) => f.active && !AUTOMATIC_BASES.includes(f.basis)), [feeTypes])
+  const automaticFees = feeTypes.filter((f) => f.active && AUTOMATIC_BASES.includes(f.basis))
+  const hasVehicleFee = automaticFees.some((f) => f.basis === 'PER_VEHICLE')
+  const hasUtilityFee = automaticFees.some((f) => f.basis === 'ACTUAL')
 
   const [feeTypeId, setFeeTypeId] = useState('')
   const [description, setDescription] = useState('')
@@ -209,6 +216,7 @@ export default function AddInvoiceLineModal({
                 onChange={(e) => setFeeTypeId(e.target.value)}
                 disabled={isSubmitting}
                 required
+                aria-describedby={automaticFees.length > 0 ? `${feeTypeSelectId}-hint` : undefined}
               >
                 <option value="">-- Chọn loại phí --</option>
                 {activeFeeTypes.map((ft) => (
@@ -217,6 +225,12 @@ export default function AddInvoiceLineModal({
                   </option>
                 ))}
               </select>
+              {automaticFees.length > 0 && (
+                <p id={`${feeTypeSelectId}-hint`} className="mt-1 mb-0 text-xs text-slate-500">
+                  {hasVehicleFee && hasUtilityFee ? 'Phí gửi xe và tiền điện, nước thu hộ'
+                    : hasVehicleFee ? 'Phí gửi xe' : 'Tiền điện, nước thu hộ'} được tính tự động khi lập phiếu báo phí, nên không thêm tay ở đây.
+                </p>
+              )}
             </div>
 
             {/* Description */}

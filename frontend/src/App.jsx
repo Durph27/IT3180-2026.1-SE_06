@@ -13,6 +13,7 @@ import ApartmentManagement from './components/ApartmentManagement'
 import ErrorBoundary from './components/ErrorBoundary'
 import ResidentManagement from './components/ResidentManagement'
 import ResidenceChangeManagement from './components/ResidenceChangeManagement'
+import VehicleManagement from './components/vehicles/VehicleManagement'
 import HomePage from './pages/HomePage'
 import FamilyPage from './pages/FamilyPage'
 import BillingPage from './pages/BillingPage'
@@ -20,6 +21,7 @@ import PaymentPage from './pages/PaymentPage'
 import ReportsPage from './pages/ReportsPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
 import FixedFeesPage from './pages/FixedFeesPage'
+import UtilityPage from './pages/UtilityPage'
 import TicketsPage from './pages/TicketsPage'
 import RoleGuard from './components/RoleGuard'
 import ForbiddenView from './components/ForbiddenView'
@@ -40,7 +42,9 @@ const PAGE_TITLES = {
   [ROUTES.reports]: 'Báo cáo tài chính',
   [ROUTES.family]: 'Hộ gia đình',
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
+  [ROUTES.vehicles]: 'Phương tiện',
   [ROUTES.adhocFees]: 'Phí phát sinh',
+  [ROUTES.utilities]: 'Thu hộ',
   [ROUTES.users]: 'Quản lý tài khoản',
   [ROUTES.tickets]: 'Phản ánh',
 }
@@ -166,11 +170,13 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.residents} element={<ResidentManagement />} />
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
+              <Route path={ROUTES.vehicles} element={<VehicleManagement onBack={goToOverview} />} />
               <Route path={ROUTES.tickets} element={<TicketsPage onBack={goToOverview} />} />
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
               <Route path={ROUTES.reports} element={<ReportsPage onBack={goToOverview} />} />
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
+              <Route path={ROUTES.utilities} element={<UtilityPage onBack={goToOverview} />} />
               <Route path={ROUTES.maintenanceFunds} element={<LegacyMaintenanceRedirect />} />
               {/* Earlier names of the two fee pages. */}
               <Route path="/phi-co-dinh" element={<Navigate to={ROUTES.fixedFees} replace />} />

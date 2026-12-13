@@ -24,6 +24,8 @@ const matrix = [
   ['resident.write',             0,    1,       0,         0,       0],
   ['residence-change.write',     0,    1,       0,         1,       0],
   ['residence-change.approve',   0,    1,       0,         0,       0],
+  ['vehicle.read',               0,    1,       0,         1,       0],
+  ['vehicle.write',              0,    1,       0,         0,       0],
   ['invoice.read',               0,    1,       1,         1,       0],
   ['invoice.write',              0,    0,       1,         0,       0],
   ['invoice.generate',           0,    0,       1,         0,       0],
@@ -44,6 +46,14 @@ const matrix = [
   ['maintenance-fund.read',     0,    1,       1,         0,       0],
   ['maintenance-fund.write',    0,    0,       1,         0,       0],
   ['maintenance-expense.record',0,    0,       1,         0,       0],
+  ['provider.read',             0,    1,       1,         0,       0],
+  ['provider.write',            0,    0,       1,         0,       0],
+  ['subscription.write',        0,    0,       1,         0,       0],
+  ['utility-bill.read',         0,    1,       1,         0,       0],
+  ['utility-bill.write',        0,    0,       1,         0,       0],
+  ['reconciliation.read',       0,    1,       1,         0,       0],
+  ['reconciliation.write',      0,    0,       1,         0,       0],
+  ['reconciliation.confirm',    0,    0,       1,         0,       0],
   ['payment-intent.create',     0,    0,       0,         1,       0],
   ['ticket.read',               0,    1,       0,         1,       0],
   ['ticket.write',              0,    1,       0,         1,       0],
@@ -124,12 +134,23 @@ test('building-wide roles read their grants without a household context', () => 
 })
 
 test('ADMIN holds no residence or fee permission; ACCOUNTANT holds no demographic permission', () => {
-  const residenceOrFee = /^(building|apartment|household|occupancy|resident|residence-change|vehicle|fee-type|fee-rate|billing-period|invoice|payment|receipt|report|maintenance-|campaign|contribution)/
+  const residenceOrFee = /^(building|apartment|household|occupancy|resident|residence-change|vehicle|fee-type|fee-rate|billing-period|invoice|payment|receipt|report|maintenance-|campaign|contribution|provider|subscription|utility-bill|reconciliation)/
   assert.deepEqual(ROLE_PERMISSIONS.ADMIN.filter((permission) => residenceOrFee.test(permission)), [])
   assert.deepEqual(ROLE_PERMISSIONS.ACCOUNTANT.filter((permission) => /^(resident|residence-change|vehicle)\./.test(permission)), [])
   assert.ok(ROLE_PERMISSIONS.AUTHORITY.every((permission) => permission.endsWith('.read')))
-  const feeAction = /^(fee-type|fee-rate|billing-period|invoice|payment|receipt|maintenance-|campaign|contribution)[^.]*\.(?!read$)|^report\.export$/
+  const feeAction = /^(fee-type|fee-rate|billing-period|invoice|payment|receipt|maintenance-|campaign|contribution|provider|subscription|utility-bill|reconciliation)[^.]*\.(?!read$)|^report\.export$/
   assert.deepEqual(ROLE_PERMISSIONS.MANAGER.filter((permission) => feeAction.test(permission)), [])
+})
+
+test('the board manages vehicles, a household only reads its own, nobody else sees them', () => {
+  assert.ok(['vehicle.read', 'vehicle.write'].every((permission) => ROLE_PERMISSIONS.MANAGER.includes(permission)))
+  assert.deepEqual(ROLE_PERMISSIONS.RESIDENT.filter((permission) => permission.startsWith('vehicle.')), ['vehicle.read'])
+  for (const role of ['ADMIN', 'ACCOUNTANT', 'AUTHORITY']) {
+    assert.deepEqual(ROLE_PERMISSIONS[role].filter((permission) => permission.startsWith('vehicle.')), [])
+  }
+  assert.equal(canAccess(profile('RESIDENT'), 'vehicle.read', { householdId: 'household-1' }), true)
+  assert.equal(canAccess(profile('RESIDENT'), 'vehicle.read', { householdId: 'household-2' }), false)
+  assert.equal(canAccess(profile('RESIDENT'), 'vehicle.write', { householdId: 'household-1' }), false)
 })
 
 test('role strings and role DTOs are supported without accepting malformed roles', () => {

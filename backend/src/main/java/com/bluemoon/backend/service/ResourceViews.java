@@ -32,12 +32,14 @@ public class ResourceViews {
         if (!actor.scoped()) return true;
         String household = switch (model) {
             case "Household" -> text(row, "id");
-            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "PaymentIntent", "Ticket" ->
+            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "PaymentIntent", "Vehicle", "Ticket" ->
                     text(row, "householdId");
             case "TicketUpdate", "TicketAttachment" -> text(db.get("Ticket", row.get("ticketId")), "householdId");
             case "PaymentEvent" -> text(db.get("PaymentIntent", row.get("intentId")), "householdId");
             case "Invoice" -> text(db.get("HouseholdApartment", row.get("occupancyId")), "householdId");
             case "Receipt" -> text(db.get("Payment", row.get("paymentId")), "householdId");
+            case "ServiceSubscription" -> text(db.get("HouseholdApartment", row.get("occupancyId")), "householdId");
+            case "UtilityBill" -> text(db.get("HouseholdApartment", db.get("ServiceSubscription", row.get("subscriptionId")).get("occupancyId")), "householdId");
             default -> null;
         };
         if (household != null) return actor.households().contains(household);
@@ -76,6 +78,18 @@ public class ResourceViews {
         }
         if (model.equals("Contribution")) row.put("paidAmount", money(paid("contributionId", row.get("id"))));
         if (model.equals("PaymentIntent")) row.put("items", db.where("PaymentIntentItem", "intentId", row.get("id")));
+        if (model.equals("Reconciliation")) {
+            // A draft follows payments as they come in; a confirmed one keeps the figures it was settled on.
+            boolean draft = "DRAFT".equals(row.get("status"));
+            var items = new ArrayList<Map<String, Object>>();
+            for (var item : db.where("ReconciliationItem", "reconciliationId", row.get("id"))) {
+                var copy = new LinkedHashMap<>(item);
+                if (draft) copy.put("collectedAmount", money(utilityCollected(item.get("utilityBillId"))));
+                items.add(copy);
+            }
+            items.sort(Comparator.comparing(item -> text(item, "id")));
+            row.put("items", items);
+        }
         if (model.equals("Payment")) row.put("allocations", db.where("PaymentAllocation", "paymentId", row.get("id")));
         if (model.equals("Ticket")) row.put("attachments", db.where("TicketAttachment", "ticketId", row.get("id")));
         if (model.equals("MaintenanceRound")) row.put("allocations", db.where("MaintenanceAllocation", "roundId", row.get("id")));
@@ -97,6 +111,13 @@ public class ResourceViews {
         for (var allocation : db.where("PaymentAllocation", field, id))
             if ("POSTED".equals(db.get("Payment", allocation.get("paymentId")).get("status")))
                 sum = sum.add(decimal(allocation.get("amount")));
+        return sum;
+    }
+
+    /** What households have paid so far on the invoice line(s) billing this utility bill. */
+    public BigDecimal utilityCollected(Object billId) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (var line : db.where("InvoiceLine", "utilityBillId", billId)) sum = sum.add(paid("invoiceLineId", line.get("id")));
         return sum;
     }
 
@@ -165,6 +186,19 @@ public class ResourceViews {
             if (field.equals("householdId") && model.equals("Resident")) {
                 if (db.where("HouseholdMember", "residentId", row.get("id")).stream().noneMatch(m -> active(m, today()) && value.equals(m.get("householdId"))))
                     return false;
+                continue;
+            }
+            if (field.equals("plateNo") && model.equals("Vehicle")) {
+                // Plates match however they were typed: "29a12345" finds "29A-123.45".
+                if (!VehicleService.plateKey(row.get("plateNo")).contains(VehicleService.plateKey(value))) return false;
+                continue;
+            }
+            if (field.equals("providerId") && model.equals("UtilityBill")) {
+                if (!value.equals(text(db.get("ServiceSubscription", row.get("subscriptionId")), "providerId"))) return false;
+                continue;
+            }
+            if (field.equals("customerCode") && model.equals("ServiceSubscription")) {
+                if (!UtilityService.customerKey(row.get("customerCode")).equals(UtilityService.customerKey(value))) return false;
                 continue;
             }
             Object actual = row.get(field);

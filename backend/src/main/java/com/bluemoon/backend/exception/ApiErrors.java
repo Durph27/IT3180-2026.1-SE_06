@@ -25,7 +25,7 @@ public class ApiErrors {
     }
 
     public Map<String, Object> body(HttpServletRequest req, ApiException e) {
-        return map("code", e.code(), "message", e.getMessage(), "requestId", req.getAttribute("requestId"), "timestamp", Instant.now().toString(), "path", req.getRequestURI(), "details", List.of());
+        return map("code", e.code(), "message", e.getMessage(), "requestId", req.getAttribute("requestId"), "timestamp", Instant.now().toString(), "path", req.getRequestURI(), "details", e.details());
     }
 
     public void write(HttpServletRequest req, HttpServletResponse res, ApiException e) throws IOException {

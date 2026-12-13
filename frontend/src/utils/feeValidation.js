@@ -161,8 +161,9 @@ export const BASIS_SIMPLE = Object.freeze({
   ACTUAL: { label: 'Thu hộ', unit: 'đ/hóa đơn', example: 'Theo hóa đơn điện, nước thực tế' },
 })
 
-// Reserved for maintenance rounds (see MAINTENANCE_FEE_CODE in billingUtils.js).
-const RESERVED_FEE_CODES = ['QUY_BAO_TRI']
+// Reserved for maintenance rounds (see MAINTENANCE_FEE_CODE in billingUtils.js) and for imported
+// utility bills, which the server bills under these codes (UtilityService.UTILITY_FEES).
+const RESERVED_FEE_CODES = ['QUY_BAO_TRI', 'THU_HO_DIEN', 'THU_HO_NUOC', 'THU_HO_INTERNET', 'THU_HO_KHAC']
 
 export const SIMPLE_BASIS_CHOICES = Object.freeze(['PER_M2', 'PER_APARTMENT', 'PER_PERSON', 'PER_VEHICLE'])
 

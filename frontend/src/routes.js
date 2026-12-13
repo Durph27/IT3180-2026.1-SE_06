@@ -10,9 +10,11 @@ export const ROUTES = Object.freeze({
   reports: '/bao-cao',
   family: '/ho-gia-dinh',
   residenceChanges: '/tam-tru-tam-vang',
+  vehicles: '/phuong-tien',
   tickets: '/phan-anh',
   fixedFees: '/phi-dinh-ky',
   adhocFees: '/phi-phat-sinh',
+  utilities: '/thu-ho',
   // Old address of the maintenance page; redirects to the maintenance tab of adhocFees.
   maintenanceFunds: '/quy-bao-tri',
   users: '/quan-ly-tai-khoan',

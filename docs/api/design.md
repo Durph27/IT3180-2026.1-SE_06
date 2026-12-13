@@ -2,7 +2,7 @@
 
 Phiên bản `1.1.0-sprint1`, ngày 06/11/2026. Bao phủ 36 thực thể ERD 00–06,
 bao gồm [ERD thanh toán QR/ví](../ERD_Preview/ERD_06.svg), cùng 4 model bảo trì bổ sung.
-**105/150 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
+**140/150 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
 [bàn giao Sprint 1](../sprint-1-hiep.md); OpenAPI đánh dấu `x-implemented` từng thao tác.
 
 - [OpenAPI 3.0.3](openapi.json): schema request/response, header, filter, HTTP và quyền.
@@ -146,7 +146,16 @@ biến (riêng tạm trú/tạm vắng APPROVED được kết thúc sớm qua `
 
 ## 5. Thu phí và đóng góp
 
-Biển số chuẩn hóa unique giữa đăng ký hiệu lực. FeeRate không chồng khoảng theo
+Phương tiện (UC-41/42): Ban quản trị đăng ký, sửa, cho ngừng gửi; cư dân chỉ
+xem xe của hộ mình (ngoài phạm vi trả 404), kế toán không xem xe. Biển số lưu
+dạng viết hoa, gộp khoảng trắng; so trùng theo chữ và số (bỏ dấu chấm, gạch,
+khoảng trắng), không trùng giữa các khoảng gửi chồng nhau. Xe đạp không biển ghi
+mã thẻ gửi xe. Hộ phải còn mở khi đăng ký hoặc gửi lại xe. PATCH không đổi hộ
+hay ngày bắt đầu; không đổi loại xe khi xe đã có dòng bảng kê (ngừng gửi rồi
+đăng ký lại); ngày ngừng gửi phải sau ngày chốt của mọi kỳ đã phát hành tính xe
+đó. Đổi biển số không sửa diễn giải dòng đã lập. Đóng hộ cần mọi xe đã ngừng gửi
+không muộn hơn ngày đóng. Xe tính phí khi registeredFrom ≤ ngày chốt < registeredTo.
+FeeRate không chồng khoảng theo
 feeTypeId/vehicleType. Giá >= 0, đã dùng không sửa, thêm bản mới khi đổi giá.
 Thêm giá mới có effectiveFrom sau biểu phí đang mở (effectiveTo null, cùng
 vehicleType) sẽ tự đặt effectiveTo của biểu phí cũ = effectiveFrom mới, trong
@@ -174,7 +183,12 @@ giả định nghiệp vụ cần thống nhất. Tạm vắng vẫn tính vào 
 | ACTUAL | 1.000 | Amount hóa đơn thu hộ |
 
 Amount server tính quantity × unitPrice, HALF_UP tới đồng. Rate/vehicle/bill
-phải khớp hộ/kỳ/feeType, thiếu dữ liệu trả 422, không bỏ qua. Phát hành cần ít
+phải khớp hộ/kỳ/feeType, thiếu dữ liệu trả 422, không bỏ qua. Riêng khi lập
+bảng kê tự động: loại phí đã có dòng hoặc chưa có biểu phí hiệu lực tại ngày chốt
+(kể cả loại xe chưa có giá) thì bỏ qua, không báo lỗi (theo activity UC-25).
+Lập lại bảng kê nháp xóa các dòng phí xe tính theo biểu phí của xe không còn tính
+được tại ngày chốt (đã ngừng gửi, đổi loại, không còn ở căn chính), tăng version,
+và xóa bảng kê nháp không còn dòng. Phát hành cần ít
 nhất một dòng, không tiền âm. Invoice có lines, totalAmount, paidAmount và
 outstandingAmount dẫn xuất. Dòng đã phát hành giữ giá snapshot.
 
@@ -268,12 +282,28 @@ Nhập JSON tối đa 1000 dòng nguyên tử, lỗi ghi details theo index. Uti
 bất biến, mỗi bill tối đa một dòng bảng kê; không có API ghi đè, hóa đơn sai cần
 quy trình sửa nghiệp vụ riêng trước phát hành.
 
+Triển khai (3.3.1.2): customerCode so khớp không phân biệt hoa thường và khoảng
+trắng; subscription không bắt đầu trước occupancy, không kéo dài quá ngày hộ rời
+căn, và validTo phải sau ngày chốt của mọi kỳ đã có bill. Bill chỉ nhập vào kỳ
+DRAFT, cần subscription và occupancy hiệu lực tại ngày chốt, số tiền đồng nguyên;
+mọi lỗi của lô trả cùng lúc trong `details` (`bills[i].field`), có dòng sai dữ
+liệu trả 422, chỉ khác số tiền với bill đã nhập trả 409. Lập bảng kê thêm mỗi
+bill chưa có dòng một dòng ACTUAL (quantity 1.000, unitPrice = amount, mô tả
+"Tiền điện – nhà cung cấp – HĐ số") vào bảng kê của occupancy theo subscription,
+dưới loại phí do server quản lý theo serviceType (THU_HO_DIEN, THU_HO_NUOC,
+THU_HO_INTERNET, THU_HO_KHAC), tạo khi dùng lần đầu. Kỳ đã có bill không đổi
+được ngày chốt. Không thêm tay dòng ACTUAL trên giao diện. Cư dân chỉ đọc
+subscription/bill của hộ mình (qua occupancy).
+
 Reconciliation unique providerId/periodId, DRAFT sinh item từ bill nhà cung cấp/
 kỳ, unique reconciliationId/utilityBillId. Billed lấy bill, collected từ
 allocation POSTED; kế toán nhập remitted trong [0,collected]. Confirm khóa
 payment liên quan, tính lại và chuyển CONFIRMED, item bất biến; không void tiền
 đã góp số liệu chốt. Thu muộn không sửa snapshot, báo cáo cho thấy chưa chuyển;
 đối soát bổ sung cần quy trình ở phiên bản sau, không coi thu muộn là đã chuyển.
+Triển khai: chỉ đối soát kỳ ISSUED/CLOSED đã có bill của nhà cung cấp; trùng
+providerId/periodId trả 409. Khi DRAFT, GET tính lại collected theo thanh toán
+hiện có; remitted là đồng và không vượt collected (422), kiểm tra lại khi chốt.
 
 ## 8. QR/ví và callback
 

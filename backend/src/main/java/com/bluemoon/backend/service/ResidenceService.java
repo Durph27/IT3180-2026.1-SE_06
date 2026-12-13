@@ -141,6 +141,8 @@ public class ResidenceService {
         for (String model : List.of("HouseholdMember", "HouseholdApartment"))
             for (var row : db.where(model, "householdId", id))
                 rule(date(row, "validTo") != null && !date(row, "validTo").isAfter(day), "Hộ còn thành viên hoặc cư trú hiệu lực.");
+        for (var vehicle : db.where("Vehicle", "householdId", id))
+            rule(date(vehicle, "registeredTo") != null && !date(vehicle, "registeredTo").isAfter(day), "Hộ còn xe đang gửi; hãy cho xe ngừng gửi trước khi đóng hộ.");
         for (var occupancy : db.where("HouseholdApartment", "householdId", id))
             for (var invoice : db.where("Invoice", "occupancyId", occupancy.get("id")))
                 if (!Set.of("DRAFT", "CANCELLED").contains(text(invoice, "status")))

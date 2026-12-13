@@ -17,10 +17,12 @@ import static com.bluemoon.backend.api.ApiException.*;
 public class BillingService {
     private final DomainStore db;
     private final ResourceViews views;
+    private final UtilityService utilities;
 
-    public BillingService(DomainStore db, ResourceViews views) {
+    public BillingService(DomainStore db, ResourceViews views, UtilityService utilities) {
         this.db = db;
         this.views = views;
+        this.utilities = utilities;
     }
 
     public Object execute(String method, String path, Map<String, String> ids, Map<String, Object> b, String ifMatch, Actor actor) {
@@ -73,6 +75,9 @@ public class BillingService {
                 // Maintenance lines were split over the apartments occupied on the old snapshot.
                 if (snapshotMoved)
                     rule(db.where("MaintenanceRound", "periodId", id).isEmpty(), "Tháng này đã có đợt thu bảo trì, không đổi được ngày chốt.");
+                // Imported bills were checked against the customer codes valid on the old snapshot.
+                if (snapshotMoved)
+                    rule(db.where("UtilityBill", "periodId", id).isEmpty(), "Tháng này đã nhập hóa đơn thu hộ, không đổi được ngày chốt.");
             }
             merged.putAll(b);
             validatePeriod(merged);
@@ -294,6 +299,15 @@ public class BillingService {
                 .sorted(Comparator.comparing(f -> text(f, "id")))
                 .toList();
 
+        // Imported utility bills not yet on any invoice line, by the occupancy their customer code belongs to.
+        Map<String, List<Map<String, Object>>> unbilledByOccupancy = new HashMap<>();
+        for (var bill : db.where("UtilityBill", "periodId", periodId)) {
+            if (!db.where("InvoiceLine", "utilityBillId", bill.get("id")).isEmpty()) continue;
+            var sub = db.get("ServiceSubscription", bill.get("subscriptionId"));
+            unbilledByOccupancy.computeIfAbsent(text(sub, "occupancyId"), k -> new ArrayList<>()).add(bill);
+        }
+        Map<String, Map<String, Object>> utilityFees = new HashMap<>();
+
         int createdCount = 0;
         int existingCount = 0;
         List<Map<String, Object>> resultInvoices = new ArrayList<>();
@@ -313,6 +327,9 @@ public class BillingService {
             }
 
             boolean isNew = existing.isEmpty();
+            // A vehicle that stopped parking (or moved off this primary occupancy) since the last run
+            // must not keep its price-list parking line on a draft bill.
+            boolean removedStale = existing.isPresent() && dropStaleVehicleLines(existing.get(), hId, isPrimaryOccupancy, at);
             var existingLines = existing.isPresent()
                     ? db.where("InvoiceLine", "invoiceId", existing.get().get("id"))
                     : List.<Map<String, Object>>of();
@@ -385,8 +402,20 @@ public class BillingService {
                 }
             }
 
+            var bills = new ArrayList<>(unbilledByOccupancy.getOrDefault(occId, List.of()));
+            bills.sort(Comparator.comparing((Map<String, Object> bill) -> text(bill, "subscriptionId")).thenComparing(bill -> text(bill, "providerBillNo")));
+            for (var bill : bills) {
+                var provider = db.get("Provider", db.get("ServiceSubscription", bill.get("subscriptionId")).get("providerId"));
+                var fee = utilityFees.computeIfAbsent(text(provider, "serviceType"), utilities::utilityFeeType);
+                linesToInsert.add(utilityLine(fee, provider, bill));
+            }
+
             // Avoid creating empty DRAFT invoices that would block issuing the billing period.
             if (isNew && linesToInsert.isEmpty()) continue;
+            if (!isNew && existingLines.isEmpty() && linesToInsert.isEmpty()) {
+                db.delete("Invoice", existing.get().get("id"));
+                continue;
+            }
 
             Map<String, Object> invoice = existing.orElseGet(() -> db.insert("Invoice", map(
                     "occupancyId", occId,
@@ -406,7 +435,7 @@ public class BillingService {
                 db.insert("InvoiceLine", row);
             }
 
-            if (!linesToInsert.isEmpty() && !isNew) {
+            if ((!linesToInsert.isEmpty() || removedStale) && !isNew) {
                 db.update("Invoice", invoice.get("id"), map("version", next(invoice)));
             }
 
@@ -417,6 +446,43 @@ public class BillingService {
                 "invoices", resultInvoices,
                 "createdCount", createdCount,
                 "existingCount", existingCount
+        );
+    }
+
+    /**
+     * Deletes the parking lines of a draft invoice that were priced from the fee schedule for a vehicle
+     * no longer billable to this occupancy at the snapshot date. Lines added by hand without a rate stay.
+     */
+    private boolean dropStaleVehicleLines(Map<String, Object> invoice, String householdId, boolean primaryOccupancy, LocalDate at) {
+        if (!"DRAFT".equals(invoice.get("status"))) return false;
+        boolean removed = false;
+        for (var line : db.where("InvoiceLine", "invoiceId", invoice.get("id"))) {
+            if (line.get("vehicleId") == null || line.get("rateId") == null) continue;
+            var vehicle = db.get("Vehicle", line.get("vehicleId"));
+            var rate = db.get("FeeRate", line.get("rateId"));
+            boolean billable = primaryOccupancy
+                    && householdId.equals(text(vehicle, "householdId"))
+                    && VehicleService.registeredAt(vehicle, at)
+                    && Objects.equals(vehicle.get("vehicleType"), rate.get("vehicleType"));
+            if (billable) continue;
+            db.delete("InvoiceLine", line.get("id"));
+            removed = true;
+        }
+        return removed;
+    }
+
+    /** One line per imported bill, for exactly the billed amount (UC-45). */
+    private Map<String, Object> utilityLine(Map<String, Object> fee, Map<String, Object> provider, Map<String, Object> bill) {
+        BigDecimal billed = decimal(bill.get("amount"));
+        return map(
+                "feeTypeId", fee.get("id"),
+                "rateId", null,
+                "vehicleId", null,
+                "utilityBillId", bill.get("id"),
+                "description", text(fee, "name") + " – " + text(provider, "name") + " – HĐ " + text(bill, "providerBillNo"),
+                "quantity", "1.000",
+                "unitPrice", money(billed),
+                "amount", amount(BigDecimal.ONE, billed)
         );
     }
 

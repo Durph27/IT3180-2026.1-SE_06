@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { todayInVietnam } from '../../residents/validation.js'
 import { formatDay, formatPrice, GENERATED_BASES, isMaintenanceFeeType, rateActiveAt } from '../../utils/billingUtils'
 import { BASIS_SIMPLE, VEHICLE_TYPE_OPTIONS } from '../../utils/feeValidation'
+import { unpricedVehicleTypes } from '../../utils/vehicleUtils'
 import { AlertTriangleIcon, CheckCircleIcon, EditIcon, PlusIcon, SearchIcon } from '../Icons'
 import StatusBadge from '../StatusBadge'
 import FeeFormModal from './FeeFormModal'
@@ -21,9 +22,16 @@ function CurrentPrice({ fee, rates, today }) {
   const active = rates.filter((rate) => rateActiveAt(rate, today))
   if (active.length === 0) return <span className="font-semibold text-amber-700">Chưa có giá: chưa được tính vào phiếu báo phí</span>
   if (fee.basis === 'PER_VEHICLE') {
+    // Vehicles of a type without a price are left off the bill, not reported as an error.
+    const missing = unpricedVehicleTypes(rates, today)
     return (
       <span className="flex flex-wrap gap-x-3 gap-y-1">
         {active.map((rate) => <span key={rate.id} className="whitespace-nowrap">{vehicleLabel(rate.vehicleType)} <strong>{formatPrice(rate.unitPrice)}</strong></span>)}
+        {missing.length > 0 && (
+          <span className="w-full text-xs text-amber-800">
+            Chưa có giá cho: {missing.map((option) => option.label).join(', ')}. Xe loại này sẽ không được tính phí.
+          </span>
+        )}
       </span>
     )
   }

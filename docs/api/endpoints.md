@@ -53,10 +53,10 @@ Tất cả path bên dưới có prefix `/api`. Request/response là tên schema
 
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/vehicles` | Danh sách Vehicle | — | 200 VehiclePage | `vehicle.read` |
-| POST | `/vehicles` | Tạo Vehicle | VehicleCreate | 201 Vehicle | `vehicle.write` |
+| GET | `/vehicles` | Danh sách phương tiện; lọc `householdId`, `vehicleType`, `plateNo` (khớp một phần, không phân biệt dấu chấm/gạch/hoa thường). Cư dân chỉ thấy xe của hộ mình | — | 200 VehiclePage | `vehicle.read` |
+| POST | `/vehicles` | Đăng ký xe cho hộ còn mở; biển số chuẩn hóa, không trùng khoảng gửi | VehicleCreate | 201 Vehicle | `vehicle.write` |
 | GET | `/vehicles/{id}` | Chi tiết Vehicle | — | 200 Vehicle | `vehicle.read` |
-| PATCH | `/vehicles/{id}` | Cập nhật Vehicle | VehicleUpdate | 200 Vehicle | `vehicle.write` |
+| PATCH | `/vehicles/{id}` | Đổi biển số/loại xe (loại xe khóa khi đã tính phí), ngừng gửi (`registeredTo`) hoặc gửi lại (`registeredTo: null`) | VehicleUpdate | 200 Vehicle | `vehicle.write` |
 | GET | `/fee-types` | Danh sách FeeType | — | 200 FeeTypePage | `fee-type.read` |
 | POST | `/fee-types` | Tạo FeeType | FeeTypeCreate | 201 FeeType | `fee-type.write` |
 | GET | `/fee-types/{id}` | Chi tiết FeeType | — | 200 FeeType | `fee-type.read` |
@@ -105,6 +105,10 @@ Tất cả path bên dưới có prefix `/api`. Request/response là tên schema
 | GET | `/receipts/{id}/pdf` | Tải biên lai PDF | — | 200 string | `receipt.read` |
 
 ## Thu hộ
+
+Đã triển khai (3.3.1.2). Nhập lô nguyên tử, lỗi từng dòng trong `details`
+(`bills[i].field`); lập bảng kê đưa mỗi hóa đơn thành một dòng ACTUAL. Đối soát chỉ
+cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát).
 
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |

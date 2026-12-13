@@ -7,6 +7,8 @@ const residenceWrite = [
   'building.write', 'apartment.write', 'household.write', 'occupancy.write',
   'resident.write', 'residence-change.write', 'residence-change.approve',
 ]
+// Parking registrations belong to residence: the board keeps them, a household reads its own.
+const vehicles = ['vehicle.read', 'vehicle.write']
 // Codes that tie a bill to an apartment; no people, members or residence history.
 const billingContext = ['building.read', 'apartment.read', 'household.read', 'occupancy.read']
 const billingPeriods = ['billing-period.read', 'billing-period.write', 'billing-period.issue', 'billing-period.close']
@@ -20,13 +22,16 @@ const finance = [
   'maintenance-round.read', 'maintenance-round.write',
   'maintenance-expense.read', 'maintenance-expense.record', 'campaign.read', 'campaign.write',
   'contribution.read', 'contribution.write',
+  // Pass-through utilities: providers, customer codes, imported bills and settlement with providers.
+  'provider.read', 'provider.write', 'subscription.read', 'subscription.write',
+  'utility-bill.read', 'utility-bill.write', 'reconciliation.read', 'reconciliation.write', 'reconciliation.confirm',
 ]
 const resident = [
   'building.read', 'apartment.read', 'household.read', 'occupancy.read',
   'resident.read', 'residence-change.read', 'residence-change.write', 'household.family.write',
   'invoice.read', 'payment.read', 'receipt.read', 'payment-intent.read',
   'payment-intent.create', 'ticket.read', 'ticket.write', 'ticket.update',
-  'billing-period.read', 'fee-type.read', 'campaign.read', 'contribution.read',
+  'billing-period.read', 'fee-type.read', 'campaign.read', 'contribution.read', 'vehicle.read',
 ]
 const accounts = ['user.read', 'user.write', 'user.manage']
 // Ban quản trị receives, assigns and settles resident tickets.
@@ -42,7 +47,7 @@ const feeCollectionView = finance.filter((permission) =>
 export const ROLE_PERMISSIONS = Object.freeze({
   ADMIN: Object.freeze([...accounts, 'role.read', 'rbac.manage']),
   MANAGER: Object.freeze([...new Set([
-    ...residenceRead, ...residenceWrite, ...feeCollectionView, ...accounts, ...ticketHandling,
+    ...residenceRead, ...residenceWrite, ...vehicles, ...feeCollectionView, ...accounts, ...ticketHandling,
   ])]),
   ACCOUNTANT: Object.freeze([...billingContext, ...finance]),
   AUTHORITY: Object.freeze([...residenceRead]),

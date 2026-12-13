@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import PermissionGate from '../components/PermissionGate'
 import ForbiddenView from '../components/ForbiddenView'
 import PageHeader from '../components/PageHeader'
+import HouseholdVehicles from '../components/vehicles/HouseholdVehicles'
 import HouseholdApartmentCard from '../components/HouseholdApartmentCard'
 import StatusBadge from '../components/StatusBadge'
 import { formatDateVn } from '../utils/residentDirectoryUtils'
@@ -120,6 +121,7 @@ function FamilyContent({ householdId }) {
         {canAdd && <AddMemberForm householdId={householdId} onAdded={(name) => { setNotice(`Đã thêm nhân khẩu "${name}".`); setVersion((value) => value + 1) }} />}
       </div>
       {members !== null && !isHead && !error && <p className="alert alert-info">Chỉ chủ hộ mới được thêm nhân khẩu.</p>}
+      {hasPermission('vehicle.read', { householdId }) && <HouseholdVehicles householdId={householdId} />}
     </div>
   )
 }

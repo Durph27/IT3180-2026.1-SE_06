@@ -6,7 +6,7 @@ import { STAFF_ROLES } from '../utils/billingUtils'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
 import TicketFormModal from './tickets/TicketFormModal'
 import { dataCorrectionTitle } from '../utils/ticketValidation'
-import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CarIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -38,12 +38,16 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
     ? householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
     : hasPermission('ticket.handle') && hasPermission('ticket.read')
   const canViewApartments = hasPermission('apartment.read')
+  // Building-wide only: residents see their own vehicles on "Hộ gia đình".
+  const canViewVehicles = hasPermission('vehicle.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
   // Residents read fee types only to classify their bills; the price list is a staff page.
   const canViewFees = isStaff && hasPermission('fee-type.read') && hasPermission('fee-rate.read')
   // Maintenance rounds and voluntary campaigns: money collected per round, not every month.
   const canViewAdhoc = isStaff
     && (hasPermission('maintenance-fund.read') || hasPermission('maintenance-round.read') || hasPermission('campaign.read'))
+  // Pass-through utilities are building-wide: a resident sees their bills as lines of their own invoices.
+  const canViewUtilities = isStaff && hasPermission('provider.read')
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
   const canManageUsers = hasPermission('user.read')
@@ -88,9 +92,11 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canViewApartments && <NavItem to={ROUTES.apartments} label="Căn hộ" icon={ApartmentIcon} {...itemProps} />}
               {canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
               {canReadResidenceChanges && <NavItem to={ROUTES.residenceChanges} label="Tạm trú, tạm vắng" icon={CalendarIcon} {...itemProps} />}
+              {canViewVehicles && <NavItem to={ROUTES.vehicles} label="Phương tiện" icon={CarIcon} {...itemProps} />}
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Đợt thu' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
               {canViewFees && <NavItem to={ROUTES.fixedFees} label="Phí định kỳ" icon={ReceiptTaxIcon} {...itemProps} />}
               {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Phí phát sinh" icon={WalletIcon} {...itemProps} />}
+              {canViewUtilities && <NavItem to={ROUTES.utilities} label="Thu hộ" icon={ZapIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
               {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}

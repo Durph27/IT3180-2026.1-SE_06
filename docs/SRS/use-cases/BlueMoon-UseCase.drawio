@@ -571,18 +571,18 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-15" name="15 Đăng ký phương tiện của cư dân">
+  <diagram id="page-15" name="15 Xem phương tiện của cư dân">
     <mxGraphModel dx="1200" dy="430" grid="1" gridSize="10" page="1" pageWidth="1150" pageHeight="430">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="boundary" value="BlueMoon — Đăng ký phương tiện của cư dân" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;rounded=0;fillColor=none;verticalAlign=top;spacingTop=15;container=1;pointerEvents=0;" vertex="1" parent="1">
+        <mxCell id="boundary" value="BlueMoon — Xem phương tiện của cư dân" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;rounded=0;fillColor=none;verticalAlign=top;spacingTop=15;container=1;pointerEvents=0;" vertex="1" parent="1">
           <mxGeometry x="270" y="25" width="840" height="370" as="geometry" />
         </mxCell>
         <mxCell id="actor" value="Cư dân" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;shape=umlActor;fillColor=#FFFCCC;verticalLabelPosition=bottom;verticalAlign=top;labelWidth=180;" vertex="1" parent="1">
           <mxGeometry x="65" y="155.0" width="65" height="105" as="geometry" />
         </mxCell>
-        <mxCell id="uc-42" value="UC-42&#xa;Đăng ký phương tiện của hộ" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;ellipse;fillColor=#FFFCCC;" vertex="1" parent="boundary">
+        <mxCell id="uc-42" value="UC-42&#xa;Xem phương tiện của hộ" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;ellipse;fillColor=#FFFCCC;" vertex="1" parent="boundary">
           <mxGeometry x="240" y="80" width="310" height="85" as="geometry" />
         </mxCell>
         <mxCell id="assoc-42" source="actor" target="uc-42" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#222222;strokeColor=#222222;strokeWidth=1.2;shadow=0;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1">
