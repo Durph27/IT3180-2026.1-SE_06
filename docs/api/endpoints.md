@@ -143,12 +143,13 @@ Tất cả path bên dưới có prefix `/api`. Request/response là tên schema
 
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/tickets` | Danh sách Ticket | — | 200 TicketPage | `ticket.read` |
-| POST | `/tickets` | Tạo Ticket | TicketCreate | 201 Ticket | `ticket.write` |
+| GET | `/tickets` | Danh sách Ticket (lọc householdId, status, category, assignedTo) | — | 200 TicketPage | `ticket.read` |
+| POST | `/tickets` | Gửi phản ánh hoặc báo sai sót, kèm tối đa 3 file minh chứng | TicketCreate | 201 Ticket | `ticket.write` |
 | GET | `/tickets/{id}` | Chi tiết Ticket | — | 200 Ticket | `ticket.read` |
 | PUT | `/tickets/{id}/assignee` | Phân công xử lý phản ánh | AssignmentRequest | 200 Ticket | `ticket.assign` |
 | GET | `/tickets/{id}/updates` | Danh sách TicketUpdate | — | 200 TicketUpdatePage | `ticket.read` |
-| POST | `/tickets/{id}/updates` | Cập nhật tiến độ hoặc trao đổi | TicketUpdateCreate | 201 TicketUpdate | `ticket.update` |
+| POST | `/tickets/{id}/updates` | Cập nhật tiến độ, từ chối hoặc trao đổi | TicketUpdateCreate | 201 TicketUpdate | `ticket.update` |
+| GET | `/tickets/{id}/attachments/{attachmentId}` | Tải file minh chứng | — | 200 file | `ticket.read` |
 
 ## Quản trị
 

@@ -8028,7 +8028,21 @@
                 "OPEN",
                 "IN_PROGRESS",
                 "RESOLVED",
-                "CLOSED"
+                "CLOSED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DATA_CORRECTION",
+                "INCIDENT",
+                "SERVICE",
+                "OTHER"
               ]
             }
           },
@@ -8036,7 +8050,8 @@
             "name": "assignedTo",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -8087,8 +8102,8 @@
           }
         },
         "x-permission": "ticket.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -8096,7 +8111,7 @@
         ],
         "summary": "Tạo Ticket",
         "operationId": "post_tickets",
-        "description": "Quyền: `ticket.write`.",
+        "description": "Quyền: `ticket.write`.\n\nCư dân chỉ gửi cho hộ của mình (hộ khác trả 404); hộ đã đóng không nhận phản ánh. Server gán createdBy, status OPEN và tạo TicketUpdate đầu tiên. File minh chứng kiểm tra chữ ký JPG/PNG/WEBP/PDF.",
         "responses": {
           "201": {
             "description": "Đã tạo",
@@ -8153,7 +8168,7 @@
           }
         },
         "x-permission": "ticket.write",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -8164,7 +8179,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/tickets/{id}": {
@@ -8233,8 +8248,8 @@
           }
         },
         "x-permission": "ticket.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/tickets/{id}/assignee": {
@@ -8244,7 +8259,7 @@
         ],
         "summary": "Phân công xử lý phản ánh",
         "operationId": "put_tickets_by_id_assignee",
-        "description": "Quyền: `ticket.assign`.\n\nassignedTo phải là tài khoản ACTIVE có ticket.handle; null để bỏ phân công. Lưu audit.",
+        "description": "Quyền: `ticket.assign`.\n\nassignedTo phải là tài khoản ACTIVE có ticket.handle; null để bỏ phân công. Không phân công phản ánh CLOSED/REJECTED. Phản ánh OPEN chuyển IN_PROGRESS khi được phân công. Lưu audit.",
         "parameters": [
           {
             "name": "id",
@@ -8303,7 +8318,7 @@
           }
         },
         "x-permission": "ticket.assign",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -8314,7 +8329,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/tickets/{id}/updates": {
@@ -8392,8 +8407,8 @@
           }
         },
         "x-permission": "ticket.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       },
       "post": {
         "tags": [
@@ -8401,7 +8416,7 @@
         ],
         "summary": "Cập nhật tiến độ hoặc trao đổi",
         "operationId": "post_tickets_by_id_updates",
-        "description": "Quyền: `ticket.update`.\n\nThêm lịch sử và cập nhật ticket.status nguyên tử. Cư dân chỉ bình luận giữ nguyên trạng thái hoặc đóng phản ánh RESOLVED của hộ mình; nhân viên cần ticket.handle để đổi tiến độ.",
+        "description": "Quyền: `ticket.update`.\n\nThêm lịch sử và cập nhật ticket.status nguyên tử. Người có ticket.handle: OPEN→IN_PROGRESS, OPEN/IN_PROGRESS→REJECTED, IN_PROGRESS→RESOLVED, RESOLVED→IN_PROGRESS (mở lại), RESOLVED→CLOSED. Cư dân chỉ bình luận giữ nguyên trạng thái hoặc đóng phản ánh RESOLVED của hộ mình. CLOSED và REJECTED là trạng thái cuối.",
         "parameters": [
           {
             "name": "id",
@@ -8469,7 +8484,7 @@
           }
         },
         "x-permission": "ticket.update",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -8480,7 +8495,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/users": {
@@ -12205,6 +12220,104 @@
         },
         "x-implemented": true
       }
+    },
+    "/tickets/{id}/attachments/{attachmentId}": {
+      "get": {
+        "tags": [
+          "Phản ánh"
+        ],
+        "summary": "Tải file minh chứng của phản ánh",
+        "operationId": "get_tickets_by_id_attachments_by_attachmentId",
+        "description": "Quyền: `ticket.read`.\n\nTrả nội dung file với Content-Type đã kiểm tra; phản ánh ngoài phạm vi hộ trả 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "x-permission": "ticket.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
+      }
     }
   },
   "components": {
@@ -13669,6 +13782,17 @@
             "nullable": true,
             "description": "ERD: assigned_to : uuid FK ?"
           },
+          "category": {
+            "type": "string",
+            "maxLength": 30,
+            "enum": [
+              "DATA_CORRECTION",
+              "INCIDENT",
+              "SERVICE",
+              "OTHER"
+            ],
+            "description": "ERD: category : varchar(30). Phân loại phản ánh: sai sót thông tin, sự cố, dịch vụ, khác."
+          },
           "title": {
             "type": "string",
             "maxLength": 160,
@@ -13685,7 +13809,8 @@
               "OPEN",
               "IN_PROGRESS",
               "RESOLVED",
-              "CLOSED"
+              "CLOSED",
+              "REJECTED"
             ],
             "description": "ERD: status : varchar(20)"
           },
@@ -13693,6 +13818,13 @@
             "type": "string",
             "format": "date-time",
             "description": "ERD: created_at : timestamptz"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketAttachment"
+            },
+            "description": "Metadata file minh chứng; nội dung tải qua GET /tickets/{id}/attachments/{attachmentId}."
           }
         },
         "required": [
@@ -13700,10 +13832,12 @@
           "householdId",
           "createdBy",
           "assignedTo",
+          "category",
           "title",
           "description",
           "status",
-          "createdAt"
+          "createdAt",
+          "attachments"
         ]
       },
       "TicketUpdate": {
@@ -13732,7 +13866,8 @@
               "OPEN",
               "IN_PROGRESS",
               "RESOLVED",
-              "CLOSED"
+              "CLOSED",
+              "REJECTED"
             ],
             "description": "ERD: new_status : varchar(20)"
           },
@@ -15452,6 +15587,18 @@
             "format": "uuid",
             "description": "ERD: household_id : uuid FK"
           },
+          "category": {
+            "type": "string",
+            "maxLength": 30,
+            "enum": [
+              "DATA_CORRECTION",
+              "INCIDENT",
+              "SERVICE",
+              "OTHER"
+            ],
+            "description": "ERD: category : varchar(30). Phân loại phản ánh: sai sót thông tin, sự cố, dịch vụ, khác.",
+            "minLength": 1
+          },
           "title": {
             "type": "string",
             "maxLength": 160,
@@ -15462,10 +15609,19 @@
             "type": "string",
             "description": "ERD: description : text",
             "minLength": 1
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/TicketAttachmentUpload"
+            },
+            "description": "Tối đa 3 file JPG/PNG/WEBP/PDF, mỗi file tối đa 5 MB sau khi giải mã base64."
           }
         },
         "required": [
           "householdId",
+          "category",
           "title",
           "description"
         ]
@@ -15481,7 +15637,8 @@
               "OPEN",
               "IN_PROGRESS",
               "RESOLVED",
-              "CLOSED"
+              "CLOSED",
+              "REJECTED"
             ],
             "description": "ERD: new_status : varchar(20)",
             "minLength": 1
@@ -18482,6 +18639,95 @@
           "birthDate",
           "gender",
           "relationship"
+        ]
+      },
+      "TicketAttachmentUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 100,
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "application/pdf"
+            ]
+          },
+          "dataBase64": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 7000000,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+            "description": "Nội dung file mã hóa base64 chuẩn (không có tiền tố data:). Server kiểm tra chữ ký file khớp contentType."
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "dataBase64"
+        ]
+      },
+      "TicketAttachment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ERD: id : uuid PK"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ERD: ticket_id : uuid FK"
+          },
+          "fileName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "ERD: file_name : varchar(255)"
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 100,
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "application/pdf"
+            ],
+            "description": "ERD: content_type : varchar(100)"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ERD: size_bytes : integer"
+          },
+          "uploadedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ERD: uploaded_by : uuid FK"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ERD: created_at : timestamptz"
+          }
+        },
+        "required": [
+          "id",
+          "ticketId",
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "uploadedBy",
+          "createdAt"
         ]
       }
     },

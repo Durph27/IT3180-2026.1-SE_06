@@ -9,8 +9,8 @@ import static com.bluemoon.backend.api.Values.*;
 
 /** Build runtime metadata from the same OpenAPI document shipped to API consumers. */
 final class ContractMetadata {
-    private static final String MODELS = "Building Apartment Household HouseholdApartment Resident HouseholdMember AppUser Role Permission ResidenceChange Vehicle FeeType FeeRate BillingPeriod Invoice InvoiceLine ContributionCampaign Contribution PaymentIntent Payment PaymentAllocation Receipt Provider ServiceSubscription UtilityBill Reconciliation ReconciliationItem PaymentIntentItem AuditLog MaintenanceFund MaintenanceRound MaintenanceAllocation MaintenanceExpense";
-    private static final Set<String> DERIVED = Set.of("lines","allocations","items","totalAmount","paidAmount","outstandingAmount");
+    private static final String MODELS = "Building Apartment Household HouseholdApartment Resident HouseholdMember AppUser Role Permission ResidenceChange Vehicle FeeType FeeRate BillingPeriod Invoice InvoiceLine ContributionCampaign Contribution PaymentIntent Payment PaymentAllocation Receipt Provider ServiceSubscription UtilityBill Reconciliation ReconciliationItem PaymentIntentItem AuditLog MaintenanceFund MaintenanceRound MaintenanceAllocation MaintenanceExpense Ticket TicketUpdate TicketAttachment";
+    private static final Set<String> DERIVED = Set.of("lines","allocations","items","attachments","totalAmount","paidAmount","outstandingAmount");
     private static final Pattern NUMERIC = Pattern.compile("numeric\\(\\d+,\\d+\\)");
 
     @SuppressWarnings("unchecked")

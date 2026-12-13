@@ -32,8 +32,9 @@ public class ResourceViews {
         if (!actor.scoped()) return true;
         String household = switch (model) {
             case "Household" -> text(row, "id");
-            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment" ->
+            case "HouseholdApartment", "HouseholdMember", "ResidenceChange", "Contribution", "Payment", "Ticket" ->
                     text(row, "householdId");
+            case "TicketUpdate", "TicketAttachment" -> text(db.get("Ticket", row.get("ticketId")), "householdId");
             case "Invoice" -> text(db.get("HouseholdApartment", row.get("occupancyId")), "householdId");
             case "Receipt" -> text(db.get("Payment", row.get("paymentId")), "householdId");
             default -> null;
@@ -74,6 +75,7 @@ public class ResourceViews {
         }
         if (model.equals("Contribution")) row.put("paidAmount", money(paid("contributionId", row.get("id"))));
         if (model.equals("Payment")) row.put("allocations", db.where("PaymentAllocation", "paymentId", row.get("id")));
+        if (model.equals("Ticket")) row.put("attachments", db.where("TicketAttachment", "ticketId", row.get("id")));
         if (model.equals("MaintenanceRound")) row.put("allocations", db.where("MaintenanceAllocation", "roundId", row.get("id")));
         if (model.equals("MaintenanceFund")) {
             BigDecimal collected = BigDecimal.ZERO, expense = BigDecimal.ZERO;
