@@ -17,6 +17,7 @@ import HomePage from './pages/HomePage'
 import FamilyPage from './pages/FamilyPage'
 import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
+import ReportsPage from './pages/ReportsPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
 import FixedFeesPage from './pages/FixedFeesPage'
 import TicketsPage from './pages/TicketsPage'
@@ -36,6 +37,7 @@ const PAGE_TITLES = {
   [ROUTES.residents]: 'Nhân khẩu',
   [ROUTES.billing]: 'Đợt thu',
   [ROUTES.payments]: 'Sổ thu tiền',
+  [ROUTES.reports]: 'Báo cáo tài chính',
   [ROUTES.family]: 'Hộ gia đình',
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
   [ROUTES.adhocFees]: 'Phí phát sinh',
@@ -167,6 +169,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.tickets} element={<TicketsPage onBack={goToOverview} />} />
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
+              <Route path={ROUTES.reports} element={<ReportsPage onBack={goToOverview} />} />
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
               <Route path={ROUTES.maintenanceFunds} element={<LegacyMaintenanceRedirect />} />
               {/* Earlier names of the two fee pages. */}

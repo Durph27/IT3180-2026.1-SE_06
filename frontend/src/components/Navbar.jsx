@@ -6,7 +6,7 @@ import { STAFF_ROLES } from '../utils/billingUtils'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
 import TicketFormModal from './tickets/TicketFormModal'
 import { dataCorrectionTitle } from '../utils/ticketValidation'
-import { AlertCircleIcon, MoonLogoIcon, ApartmentIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -42,6 +42,8 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   // Maintenance rounds and voluntary campaigns: money collected per round, not every month.
   const canViewAdhoc = isStaff
     && (hasPermission('maintenance-fund.read') || hasPermission('maintenance-round.read') || hasPermission('campaign.read'))
+  const canViewReports = isStaff
+    && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
   const canManageUsers = hasPermission('user.read')
   const reportHouseholds = hasRole('RESIDENT') ? householdIds.filter((householdId) => hasPermission('ticket.write', { householdId })) : []
   const itemProps = { onNavigate }
@@ -88,6 +90,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canViewFees && <NavItem to={ROUTES.fixedFees} label="Phí định kỳ" icon={ReceiptTaxIcon} {...itemProps} />}
               {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Phí phát sinh" icon={WalletIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
+              {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
               {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
               {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
             </div>

@@ -9,10 +9,12 @@ import StatusBadge from './StatusBadge'
 import {
   AlertTriangleIcon,
   ApartmentIcon,
+  BarChartIcon,
   CalendarIcon,
   CheckCircleIcon,
   CreditCardIcon,
   HomeIcon,
+  QrCodeIcon,
   ReceiptIcon,
   ReceiptTaxIcon,
   ShieldCheckIcon,
@@ -368,7 +370,18 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
                       <strong className="text-slate-900">{periodMonthLabel(entry.period)}</strong>
                       <span className="block text-slate-500">Hạn: {formatDate(entry.period.dueDate)}</span>
                     </span>
-                    <strong className="font-bold text-amber-800 tabular-nums">{formatMoney(entry.amount)}</strong>
+                    <div className="flex items-center gap-2">
+                      <strong className="font-bold text-amber-800 tabular-nums">{formatMoney(entry.amount)}</strong>
+                      {canReadInvoices && (
+                        <Link
+                          to={`${ROUTES.billing}?ky=${encodeURIComponent(entry.period.code)}&pay=1`}
+                          className="btn btn-primary btn-sm no-underline"
+                        >
+                          <QrCodeIcon size={13} />
+                          Thanh toán QR
+                        </Link>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -408,6 +421,7 @@ export function QuickActionsPanel({ links = [] }) {
     residenceChanges: CalendarIcon,
     billing: ReceiptIcon,
     payments: CreditCardIcon,
+    reports: BarChartIcon,
     fees: ReceiptTaxIcon,
     maintenanceFunds: WalletIcon,
     users: ShieldCheckIcon,
