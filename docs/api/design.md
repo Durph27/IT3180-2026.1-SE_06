@@ -2,7 +2,7 @@
 
 Phiên bản `1.1.0-sprint1`, ngày 06/11/2026. Bao phủ 36 thực thể ERD 00–06,
 bao gồm [ERD thanh toán QR/ví](../ERD_Preview/ERD_06.svg), cùng 4 model bảo trì bổ sung.
-**119/149 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
+**133/149 thao tác đã triển khai.** Phạm vi và quyết định triển khai tại
 [bàn giao Sprint 1](../sprint-1-hiep.md); OpenAPI đánh dấu `x-implemented` từng thao tác.
 
 - [OpenAPI 3.0.3](openapi.json): schema request/response, header, filter, HTTP và quyền.
@@ -25,7 +25,7 @@ là yêu cầu triển khai bổ sung, chưa được thể hiện đầy đủ 
 
 ## 2. HTTP và dữ liệu
 
-Base local `http://localhost:8080/api`; frontend dùng /api qua Vite proxy.
+Base local `http://localhost:8088/api`; frontend dùng /api qua Vite proxy.
 JSON UTF-8 camelCase, Content-Type application/json. Response trực tiếp resource,
 không bọc data. POST tạo trả 201 + Location (bảng con có thể trỏ resource cha);
 lệnh trả 200; không có body trả 204. Chỉ cho DELETE dòng invoice DRAFT.

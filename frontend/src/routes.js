@@ -7,6 +7,7 @@ export const ROUTES = Object.freeze({
   residents: '/nhan-khau',
   billing: '/khoan-thu',
   payments: '/thanh-toan',
+  reports: '/bao-cao',
   family: '/ho-gia-dinh',
   residenceChanges: '/tam-tru-tam-vang',
   vehicles: '/phuong-tien',

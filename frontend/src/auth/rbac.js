@@ -16,7 +16,8 @@ const finance = [
   'fee-type.read', 'fee-type.write', 'fee-rate.read', 'fee-rate.write', ...billingPeriods,
   'invoice.read', 'invoice.write', 'invoice.generate',
   'invoice.cancel', 'payment.read', 'payment.record', 'payment.void',
-  'receipt.read', 'report.revenue', 'report.debts', 'report.contributions',
+  'receipt.read', 'payment-intent.read', 'payment-event.read',
+  'report.revenue', 'report.debts', 'report.contributions',
   'report.collections', 'report.export', 'maintenance-fund.read', 'maintenance-fund.write',
   'maintenance-round.read', 'maintenance-round.write',
   'maintenance-expense.read', 'maintenance-expense.record', 'campaign.read', 'campaign.write',
@@ -34,7 +35,10 @@ const resident = [
 ]
 const accounts = ['user.read', 'user.write', 'user.manage']
 // Ban quản trị only follows fee collection; every fee action belongs to Kế toán.
-const feeCollectionView = finance.filter((permission) => permission.endsWith('.read') || /^report\.(?!export$)/.test(permission))
+const feeCollectionView = finance.filter((permission) =>
+  (permission.endsWith('.read') && !permission.startsWith('payment-intent.') && !permission.startsWith('payment-event.'))
+  || /^report\.(?!export$)/.test(permission)
+)
 
 // ADMIN: system only. MANAGER: residence, accounts, read-only fees. ACCOUNTANT: all fee operations.
 // AUTHORITY: read-only residence lookup. RESIDENT: own household.

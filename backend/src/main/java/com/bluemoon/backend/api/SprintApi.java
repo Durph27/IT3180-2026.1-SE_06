@@ -18,7 +18,7 @@ import static com.bluemoon.backend.api.Values.*;
 public class SprintApi {
     private static final Map<String,String> MODELS=Map.ofEntries(
         Map.entry("buildings","Building"),Map.entry("apartments","Apartment"),Map.entry("households","Household"),Map.entry("occupancies","HouseholdApartment"),Map.entry("residents","Resident"),Map.entry("residence-changes","ResidenceChange"),Map.entry("vehicles","Vehicle"),
-        Map.entry("users","AppUser"),Map.entry("roles","Role"),Map.entry("permissions","Permission"),Map.entry("fee-types","FeeType"),Map.entry("fee-rates","FeeRate"),Map.entry("billing-periods","BillingPeriod"),Map.entry("invoices","Invoice"),Map.entry("contribution-campaigns","ContributionCampaign"),Map.entry("contributions","Contribution"),Map.entry("payments","Payment"),Map.entry("receipts","Receipt"),Map.entry("maintenance-funds","MaintenanceFund"),Map.entry("maintenance-rounds","MaintenanceRound"),
+        Map.entry("users","AppUser"),Map.entry("roles","Role"),Map.entry("permissions","Permission"),Map.entry("fee-types","FeeType"),Map.entry("fee-rates","FeeRate"),Map.entry("billing-periods","BillingPeriod"),Map.entry("invoices","Invoice"),Map.entry("contribution-campaigns","ContributionCampaign"),Map.entry("contributions","Contribution"),Map.entry("payment-intents","PaymentIntent"),Map.entry("payments","Payment"),Map.entry("receipts","Receipt"),Map.entry("maintenance-funds","MaintenanceFund"),Map.entry("maintenance-rounds","MaintenanceRound"),
         Map.entry("providers","Provider"),Map.entry("service-subscriptions","ServiceSubscription"),Map.entry("utility-bills","UtilityBill"),Map.entry("reconciliations","Reconciliation"));
     private final Contract contract;
     private final DomainStore db;
@@ -92,6 +92,7 @@ public class SprintApi {
         if(root.equals("auth"))return handle(method,path,ids,b,req,actor);
         if(method.equals("GET")) {
             if(path.endsWith("/expenses")){views.get("MaintenanceFund",id,actor);return views.list("MaintenanceExpense",db.where("MaintenanceExpense","fundId",id),query,actor);}
+            if(path.endsWith("/events")){views.get("PaymentIntent",id,actor);return views.list("PaymentEvent",db.where("PaymentEvent","intentId",id),query,actor);}
             if(id!=null && (path.endsWith("/roles") || path.endsWith("/permissions")))return handle(method,path,ids,b,req,actor);
             if(path.endsWith("/receipt")) {
                 views.get("Payment",id,actor);var receipts=db.where("Receipt","paymentId",id);if(receipts.isEmpty())throw ApiException.missing();return views.get("Receipt",receipts.getFirst().get("id"),actor);

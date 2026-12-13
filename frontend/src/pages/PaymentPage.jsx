@@ -177,6 +177,22 @@ function PaymentContent({ householdId, buildingWide = false }) {
     return () => controller.abort()
   }, [householdId, version])
 
+  // Gentle 15-second background sync for staff so VietQR payments settle into the journal automatically.
+  useEffect(() => {
+    if (!buildingWide || isRecordOpen || selectedPaymentToVoid || isReceiptOpen) return undefined
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const params = householdId ? { householdId } : {}
+      getAllPaymentsApi(params)
+        .then((rows) => {
+          const sorted = [...rows].sort((a, b) => new Date(b.paidAt || b.createdAt || 0) - new Date(a.paidAt || a.createdAt || 0))
+          setPayments(sorted)
+        })
+        .catch(() => {})
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [buildingWide, householdId, isRecordOpen, selectedPaymentToVoid, isReceiptOpen])
+
   // Summaries
   const stats = useMemo(() => {
     let totalPosted = 0n
@@ -191,7 +207,7 @@ function PaymentContent({ householdId, buildingWide = false }) {
         totalPosted += amount
         if (p.channel === 'CASH') {
           cashPosted += amount
-        } else if (p.channel === 'BANK_TRANSFER') {
+        } else if (p.channel === 'BANK_TRANSFER' || p.channel === 'QR' || p.channel === 'EWALLET') {
           transferPosted += amount
         }
       } else if (p.status === 'VOIDED') {
@@ -395,7 +411,7 @@ function PaymentContent({ householdId, buildingWide = false }) {
           icon={CreditCardIcon}
         />
         <StatCard
-          label="Thu chuyển khoản"
+          label="Thu chuyển khoản & VietQR"
           value={formatMoney(stats.transferPosted)}
           tone="info"
           icon={CreditCardIcon}
