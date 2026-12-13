@@ -7,6 +7,7 @@ import {
   getInvoicesApi,
   getOpenInvoicesApi,
 } from '../api/billing'
+import { getAllPaymentsApi } from '../api/payments'
 import { apiErrorMessage } from '../api/errors'
 import { useAuth } from '../hooks/useAuth'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
@@ -18,11 +19,12 @@ import PermissionGate from '../components/PermissionGate'
 import PageHeader from '../components/PageHeader'
 import FilterBar from '../components/FilterBar'
 import StatCard from '../components/StatCard'
-import { BuildingIcon, ReceiptIcon } from '../components/Icons'
+import { BuildingIcon, QrCodeIcon, ReceiptIcon } from '../components/Icons'
 import StaffPeriodsTab from '../components/billing/StaffPeriodsTab'
 import OutstandingPeriods from '../components/OutstandingPeriods'
 import ResidentContributions from '../components/contributions/ResidentContributions'
-import { classifyFeeItems, collectDueAlerts, defaultPeriod, FEE_CATEGORY, formatMoney, STAFF_ROLES, summarizeOutstandingPeriods, summarizeTotals } from '../utils/billingUtils'
+import VietQrPaymentModal from '../components/VietQrPaymentModal'
+import { classifyFeeItems, collectDueAlerts, defaultPeriod, FEE_CATEGORY, formatMoney, periodMonthLabel, STAFF_ROLES, summarizeOutstandingPeriods, summarizeTotals, toCents } from '../utils/billingUtils'
 import { canAccess } from '../auth/rbac'
 import { ROUTES } from '../routes'
 
@@ -66,15 +68,20 @@ function BillingContent({ householdId, householdOptions, onSelectHousehold }) {
   const scope = { householdId }
   const canReadFeeTypes = hasPermission('fee-type.read', scope)
   const canReadCampaigns = hasPermission('campaign.read', scope)
+  const canReadPayments = hasPermission('payment.read', scope)
+  const canPayQr = hasPermission('payment-intent.create', scope)
 
   const placeLabels = useHouseholdPlaces(householdOptions, householdOptions.length > 1)
   const [catalog, setCatalog] = useState(null)
-  const [loaded, setLoaded] = useState({ key: null, invoices: [] })
+  const [loaded, setLoaded] = useState({ key: null, invoices: [], payments: [] })
   const [openInvoices, setOpenInvoices] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedCode = searchParams.get('ky')
+  const autoPayRequested = searchParams.get('pay') === '1'
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [qrModal, setQrModal] = useState(null)
+  const [dismissedAutoPay, setDismissedAutoPay] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -98,13 +105,16 @@ function BillingContent({ householdId, householdOptions, onSelectHousehold }) {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    getInvoicesApi({ householdId }, signal).then((invoices) => {
-      if (!signal.aborted) setLoaded({ key: invoiceKey, invoices })
+    Promise.all([
+      getInvoicesApi({ householdId }, signal),
+      canReadPayments ? getAllPaymentsApi({ householdId }, signal).catch(() => []) : Promise.resolve([]),
+    ]).then(([invoices, payments]) => {
+      if (!signal.aborted) setLoaded({ key: invoiceKey, invoices, payments })
     }).catch((err) => {
       if (!signal.aborted) setError(apiErrorMessage(err, 'Không thể tải phiếu báo phí.'))
     })
     return () => controller.abort()
-  }, [householdId, invoiceKey])
+  }, [householdId, invoiceKey, canReadPayments])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -119,6 +129,46 @@ function BillingContent({ householdId, householdOptions, onSelectHousehold }) {
 
   const outstanding = useMemo(() => (catalog && openInvoices ? summarizeOutstandingPeriods({ invoices: openInvoices, feeTypes: catalog.feeTypes, periods: catalog.periods }) : null), [catalog, openInvoices])
   const invoices = useMemo(() => (loaded.key === invoiceKey ? loaded.invoices : []), [loaded, invoiceKey])
+  const payments = useMemo(() => (loaded.key === invoiceKey ? loaded.payments : []), [loaded, invoiceKey])
+  const paidByLine = useMemo(() => {
+    const map = new Map()
+    for (const payment of payments) {
+      if (payment.status !== 'POSTED') continue
+      for (const alloc of payment.allocations ?? []) {
+        if (!alloc.invoiceLineId) continue
+        map.set(alloc.invoiceLineId, (map.get(alloc.invoiceLineId) ?? 0n) + toCents(alloc.amount))
+      }
+    }
+    return map
+  }, [payments])
+  const selectableLines = useMemo(() => {
+    if (!selectedPeriod) return []
+    const rows = []
+    for (const invoice of invoices) {
+      if (invoice.periodId !== selectedPeriod.id) continue
+      if (!['ISSUED', 'PARTIALLY_PAID'].includes(invoice.status)) continue
+      for (const line of invoice.lines ?? []) {
+        const amountCents = toCents(line.amount)
+        const paidCents = paidByLine.get(line.id) ?? 0n
+        const remainingCents = amountCents > paidCents ? amountCents - paidCents : 0n
+        if (remainingCents > 0n) {
+          rows.push({
+            invoiceLineId: line.id,
+            description: line.description,
+            amountCents,
+            paidCents,
+            remainingCents,
+            invoiceNo: invoice.invoiceNo,
+          })
+        }
+      }
+    }
+    return rows
+  }, [invoices, selectedPeriod, paidByLine])
+  const periodRemainingCents = useMemo(
+    () => selectableLines.reduce((sum, line) => sum + line.remainingCents, 0n),
+    [selectableLines]
+  )
   const items = useMemo(() => (catalog && selectedPeriod ? classifyFeeItems({ invoices, feeTypes: catalog.feeTypes, campaigns: [], period: selectedPeriod }) : []), [catalog, invoices, selectedPeriod])
   const alerts = useMemo(() => (catalog ? collectDueAlerts({ invoices, feeTypes: catalog.feeTypes, periods: catalog.periods }) : []), [catalog, invoices])
   const totals = summarizeTotals(items)
@@ -126,8 +176,33 @@ function BillingContent({ householdId, householdOptions, onSelectHousehold }) {
   const voluntaryItems = items.filter((item) => item.category === FEE_CATEGORY.VOLUNTARY)
   const loading = !error && (catalog === null || loaded.key !== invoiceKey)
 
+  const effectiveQrModal = qrModal ?? (
+    autoPayRequested && !dismissedAutoPay && canPayQr && selectedPeriod && selectableLines.length > 0
+      ? {
+          mode: 'invoice',
+          title: `Thanh toán ${periodMonthLabel(selectedPeriod)}`,
+          selectableLines,
+        }
+      : null
+  )
+
   const selectPeriod = (periodId) => {
+    setDismissedAutoPay(false)
     setSearchParams({ ky: catalog.periods.find((period) => period.id === periodId).code })
+  }
+
+  const closeQrModal = () => {
+    setQrModal(null)
+    setDismissedAutoPay(true)
+    if (autoPayRequested) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('pay')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
+  const handleQrSuccess = () => {
+    setVersion((value) => value + 1)
   }
 
   const retry = () => {
@@ -167,14 +242,64 @@ function BillingContent({ householdId, householdOptions, onSelectHousehold }) {
             <StatCard label="Tổng phải đóng tháng này" value={formatMoney(totals.mandatory)} icon={ReceiptIcon} />
             <StatCard label="Số khoản trong phiếu" value={items.length} icon={BuildingIcon} />
           </div>
+          {canPayQr && periodRemainingCents > 0n && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-solid border-indigo-200 bg-indigo-50/70 px-5 py-3.5">
+              <div>
+                <p className="m-0 text-sm font-bold text-indigo-950">
+                  Còn cần đóng {formatMoney(periodRemainingCents)} cho {periodMonthLabel(selectedPeriod)}
+                </p>
+                <p className="m-0 text-xs text-indigo-800">
+                  Quét mã VietQR để chuyển khoản nhanh và nhận biên lai điện tử tự động ngay sau khi thanh toán.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  setQrModal({
+                    mode: 'invoice',
+                    title: `Thanh toán ${periodMonthLabel(selectedPeriod)}`,
+                    selectableLines,
+                  })
+                }
+              >
+                <QrCodeIcon size={16} />
+                Thanh toán VietQR
+              </button>
+            </div>
+          )}
           <FeeItemTable key={`mandatory-${selectedPeriod.id}`} category={FEE_CATEGORY.MANDATORY} items={mandatoryItems} total={totals.mandatory} />
           {voluntaryItems.length > 0 && <FeeItemTable key={`voluntary-${selectedPeriod.id}`} category={FEE_CATEGORY.VOLUNTARY} items={voluntaryItems} total={totals.voluntary} />}
         </>
       )}
 
       {catalog && (
-        <ResidentContributions campaigns={catalog.campaigns} householdId={householdId} canReadContributions={hasPermission('contribution.read', scope)} />
+        <ResidentContributions
+          campaigns={catalog.campaigns}
+          householdId={householdId}
+          canReadContributions={hasPermission('contribution.read', scope)}
+          canPayQr={canPayQr}
+          refreshVersion={version}
+          onPayCampaign={(campaign, existingContributionId) =>
+            setQrModal({
+              mode: 'contribution',
+              title: `Đóng góp tự nguyện — ${campaign.name}`,
+              campaign: { ...campaign, existingContributionId },
+            })
+          }
+        />
       )}
+
+      <VietQrPaymentModal
+        isOpen={Boolean(effectiveQrModal)}
+        onClose={closeQrModal}
+        householdId={householdId}
+        title={effectiveQrModal?.title}
+        mode={effectiveQrModal?.mode}
+        selectableLines={effectiveQrModal?.selectableLines}
+        campaign={effectiveQrModal?.campaign}
+        onSuccess={handleQrSuccess}
+      />
     </div>
   )
 }

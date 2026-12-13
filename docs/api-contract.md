@@ -15,7 +15,7 @@ Enum, quyền, công thức phí và giao thức adapter gateway là đề xuấ
 
 # API hệ thống đã triển khai
 
-Base URL: `http://localhost:8080/api`. Frontend gọi `/api` qua Vite proxy.
+Base URL: `http://localhost:8088/api`. Frontend gọi `/api` qua Vite proxy.
 
 | Method | Path | Response | Ý nghĩa |
 | --- | --- | --- | --- |

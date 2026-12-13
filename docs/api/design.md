@@ -25,7 +25,7 @@ là yêu cầu triển khai bổ sung, chưa được thể hiện đầy đủ 
 
 ## 2. HTTP và dữ liệu
 
-Base local `http://localhost:8080/api`; frontend dùng /api qua Vite proxy.
+Base local `http://localhost:8088/api`; frontend dùng /api qua Vite proxy.
 JSON UTF-8 camelCase, Content-Type application/json. Response trực tiếp resource,
 không bọc data. POST tạo trả 201 + Location (bảng con có thể trỏ resource cha);
 lệnh trả 200; không có body trả 204. Chỉ cho DELETE dòng invoice DRAFT.
