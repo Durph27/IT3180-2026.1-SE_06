@@ -469,7 +469,7 @@ public class PaymentIntentService {
                     "householdId", householdId,
                     "intentId", intentId,
                     "recordedBy", null,
-                    "paymentNo", "PAY" + UUID.randomUUID(),
+                    "paymentNo", PaymentService.generateDocumentNo("PAY"),
                     "channel", "QR",
                     "amount", money(amount),
                     "paidAt", paidAt.toString(),
@@ -491,7 +491,7 @@ public class PaymentIntentService {
                 refreshInvoice(invoiceId);
             }
 
-            String receiptNo = "REC" + UUID.randomUUID();
+            String receiptNo = PaymentService.generateDocumentNo("REC");
             String issuedAt = Instant.now().toString();
             String payer = text(household, "code");
             for (var member : db.where("HouseholdMember", "householdId", householdId)) {
