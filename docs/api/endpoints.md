@@ -1,6 +1,6 @@
 # Danh mục endpoint
 
-Tất cả path bên dưới có prefix `/api`. Request/response là tên schema trong [OpenAPI](openapi.json). `—` nghĩa là không có body. Quyền `PUBLIC` không yêu cầu JWT; callback dùng chữ ký gateway. Chỉ hai API hệ thống đã triển khai.
+Tất cả path bên dưới có prefix `/api`. Request/response là tên schema trong [OpenAPI](openapi.json). `—` nghĩa là không có body. Quyền `PUBLIC` không yêu cầu JWT. Callback dùng chữ ký gateway. Xem `x-implemented` trong OpenAPI để kiểm tra trạng thái từng thao tác.
 
 ## Xác thực
 
@@ -174,7 +174,7 @@ cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát
 | GET | `/roles/{id}/permissions` | Danh sách quyền vai trò | — | 200 Array<Permission> | `role.read` |
 | PUT | `/roles/{id}/permissions` | Thay tập quyền vai trò | PermissionSetRequest | 200 Array<Permission> | `rbac.manage` |
 | GET | `/permissions` | Danh sách Permission | — | 200 PermissionPage | `role.read` |
-| GET | `/audit-logs` | Danh sách AuditLog | — | 200 AuditLogPage | `audit.read` |
+| GET | `/audit-logs` | [Tra cứu nhật ký theo người, đối tượng, thao tác, requestId và thời gian](design.md#tra-cứu-nhật-ký-kiểm-toán) | — | 200 AuditLogPage | `audit.read` |
 | GET | `/audit-logs/{id}` | Chi tiết kiểm toán đã che dữ liệu nhạy cảm | — | 200 AuditLog | `audit.read` |
 
 ## QR và ví

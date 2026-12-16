@@ -65,6 +65,7 @@ const matrix = [
   ['user.manage',               1,    1,       0,         0,       0],
   ['role.read',                 1,    0,       0,         0,       0],
   ['rbac.manage',               1,    0,       0,         0,       0],
+  ['audit.read',                1,    0,       0,         0,       0],
 ]
 const roles = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'RESIDENT', 'AUTHORITY']
 test('every UI permission exists in the checked-in backend API contract', () => {

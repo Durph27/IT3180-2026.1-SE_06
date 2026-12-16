@@ -36,6 +36,7 @@ public class PaymentIntentService {
     private final VietQrService vietQr;
     private final Contract contract;
     private final TransactionTemplate tx;
+    private final AuditContextService auditContext;
     private final String sepayWebhookApiKey;
     private final String gatewayWebhookSecret;
     private final boolean simulationEnabled;
@@ -47,6 +48,7 @@ public class PaymentIntentService {
             VietQrService vietQr,
             Contract contract,
             PlatformTransactionManager txManager,
+            AuditContextService auditContext,
             @Value("${app.vietqr.sepay-webhook-api-key:}") String sepayWebhookApiKey,
             @Value("${app.vietqr.gateway-webhook-secret:}") String gatewayWebhookSecret,
             @Value("${app.vietqr.simulation-enabled:false}") boolean simulationEnabled,
@@ -56,15 +58,17 @@ public class PaymentIntentService {
         this.vietQr = vietQr;
         this.contract = contract;
         this.tx = new TransactionTemplate(txManager);
+        this.auditContext = auditContext;
         this.sepayWebhookApiKey = sepayWebhookApiKey == null ? "" : sepayWebhookApiKey.trim();
         this.gatewayWebhookSecret = gatewayWebhookSecret == null ? "" : gatewayWebhookSecret.trim();
         this.simulationEnabled = simulationEnabled;
         this.intentTtlMinutes = intentTtlMinutes > 0 ? intentTtlMinutes : 15;
     }
 
-    public void expireStaleIntents() {
+    public void expireStaleIntents(String requestId) {
         tx.executeWithoutResult(status -> {
             db.lockWrites();
+            auditContext.setSystemContext(requestId);
             expireStaleIntentsInTx();
         });
     }
@@ -81,8 +85,16 @@ public class PaymentIntentService {
         }
     }
 
-    public Object create(Map<String, Object> b, String idempotencyKey, Actor actor) {
+    // Expiration may affect unrelated households. Only the subsequent command
+    // belongs to the authenticated actor. Any exception rolls back the transaction.
+    private void expireBeforeCommand(Actor actor) {
+        auditContext.setActor(null);
         expireStaleIntentsInTx();
+        auditContext.setActor(actor.id());
+    }
+
+    public Object create(Map<String, Object> b, String idempotencyKey, Actor actor) {
+        expireBeforeCommand(actor);
         String householdId = text(b, "householdId");
         var household = views.get("Household", householdId, actor);
         state(household.get("closedAt") == null);
@@ -207,7 +219,7 @@ public class PaymentIntentService {
     }
 
     public Object cancel(String id, Map<String, Object> body, Actor actor) {
-        expireStaleIntentsInTx();
+        expireBeforeCommand(actor);
         var intent = views.get("PaymentIntent", id, actor);
         state("PENDING".equals(intent.get("status")));
         long expectedVersion = ((Number) body.get("version")).longValue();
@@ -232,7 +244,7 @@ public class PaymentIntentService {
         String txId = "SIM" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
         BigDecimal amount = decimal(intent.get("expectedAmount"));
         String payloadHash = IdentityService.sha256(eventId + "|" + orderId + "|" + money(amount));
-        settleEvent("SEPAY", eventId, orderId, txId, "SUCCEEDED", amount, "VND", Instant.now(), payloadHash, true, true, requestId);
+        settleEvent("SEPAY", eventId, orderId, txId, "SUCCEEDED", amount, "VND", Instant.now(), payloadHash, true, true, requestId, actor.id());
         return views.get("PaymentIntent", intentId, actor);
     }
 
@@ -272,7 +284,7 @@ public class PaymentIntentService {
         String providerTxId = ref != null && !ref.isBlank() ? ref.trim() : eventId;
         Instant paidAt = parseSePayDate(text(payload, "transactionDate"));
 
-        String result = settleEvent("SEPAY", eventId, merchantOrderId, providerTxId, "SUCCEEDED", amount, "VND", paidAt, payloadHash, true, false, requestId);
+        String result = settleEvent("SEPAY", eventId, merchantOrderId, providerTxId, "SUCCEEDED", amount, "VND", paidAt, payloadHash, true, false, requestId, null);
         return map("success", true, "eventId", eventId, "result", result);
     }
 
@@ -316,7 +328,7 @@ public class PaymentIntentService {
                 IdentityService.sha256(rawText),
                 true,
                 true,
-                requestId
+                requestId, null
         );
         return map("eventId", text(body, "eventId"), "result", result);
     }
@@ -333,10 +345,12 @@ public class PaymentIntentService {
             String payloadHash,
             boolean signatureValid,
             boolean strictUnknownOrder,
-            String requestId) {
+            String requestId, String simulationActorId) {
         return tx.execute(txStatus -> {
             db.lockWrites();
+            auditContext.setSystemContext(requestId);
             expireStaleIntentsInTx();
+            if (simulationActorId != null) auditContext.setActor(simulationActorId);
 
             // Deduplication on (providerCode, eventId)
             for (var existing : db.where("PaymentEvent", "eventId", eventId)) {
@@ -522,16 +536,18 @@ public class PaymentIntentService {
             ));
             recordEvent(intentId, providerCode, eventId, providerTxId, signatureValid, "PROCESSED", payloadHash);
 
-            db.insert("AuditLog", map(
-                    "actorId", null,
+            if (!auditContext.usesDatabaseAudit()) {
+                db.insert("AuditLog", map(
+                    "actorId", simulationActorId,
                     "action", "GATEWAY_SETTLE",
                     "entityType", "PaymentIntent",
                     "entityId", intentId,
-                    "beforeData", contract.json.writeValueAsString(intent),
-                    "afterData", contract.json.writeValueAsString(updatedIntent),
+                    "beforeData", map("status", intent.get("status")),
+                    "afterData", map("status", updatedIntent.get("status")),
                     "occurredAt", Instant.now().toString(),
                     "requestId", requestId == null ? UUID.randomUUID().toString() : requestId
-            ));
+                ));
+            }
             return "PROCESSED";
         });
     }

@@ -2,6 +2,7 @@ package com.bluemoon.backend.security;
 
 import com.bluemoon.backend.api.*;
 import com.bluemoon.backend.repository.DomainStore;
+import com.bluemoon.backend.service.AuditContextService;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -18,14 +19,18 @@ public class Bootstrap implements ApplicationRunner {
     private final Contract contract;
     private final IdentityService identities;
     private final String username,password;
-    public Bootstrap(DomainStore db,Contract contract,IdentityService identities,
+    private final AuditContextService auditContext;
+    public Bootstrap(DomainStore db,Contract contract,IdentityService identities,AuditContextService auditContext,
         @Value("${app.bootstrap.username:admin}") String username,@Value("${app.bootstrap.password:}") String password) {
         this.db=db;this.contract=contract;this.identities=identities;this.username=username;this.password=password;
+        this.auditContext = auditContext;
     }
     private String id(String text) {return UUID.nameUUIDFromBytes(text.getBytes(StandardCharsets.UTF_8)).toString();}
     @Override @Transactional
     public void run(ApplicationArguments args) {
+        auditContext.verifyTriggers();
         db.lockWrites();
+        auditContext.setSystemContext(null);
         Set<String> added=new HashSet<>();
         for(String code:contract.permissions()) if(db.where("Permission","code",code).isEmpty()){db.insert("Permission",map("id",id("permission:"+code),"code",code,"description",code));added.add(code);}
         for(String role:RolePolicy.SYSTEM_ROLES) {

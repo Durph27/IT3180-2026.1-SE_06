@@ -27,8 +27,13 @@ public class SprintApi {
     private final ResourceViews views;
     private final List<FeatureHandler> handlers;
     private final TransactionTemplate tx;
+    private final AuditContextService auditContext;
+    private final AuditLogService auditLogs;
     public SprintApi(Contract contract, DomainStore db, IdentityService identities, RegistrationService registrations, ResourceViews views,
-                     List<FeatureHandler> handlers, PlatformTransactionManager manager) {
+                     List<FeatureHandler> handlers, PlatformTransactionManager manager, AuditContextService auditContext,
+                     AuditLogService auditLogs) {
+        this.auditContext = auditContext;
+        this.auditLogs = auditLogs;
         this.contract=contract; this.db=db; this.identities=identities; this.registrations=registrations; this.views=views;
         this.handlers=handlers; this.tx=new TransactionTemplate(manager);
     }
@@ -44,7 +49,10 @@ public class SprintApi {
         } else if(!body.isEmpty())throw ApiException.bad("Endpoint không nhận body.");
         validateParameters(route,ids,query,req);
         if(key.equals("POST /auth/login"))return ResponseEntity.ok(identities.login(body,req.getRemoteAddr()));
-        if(key.equals("POST /auth/register"))return ResponseEntity.status(201).body(registrations.register(body,req.getRemoteAddr()));
+        String requestId = (String) req.getAttribute("requestId");
+        if (key.equals("POST /auth/register")) {
+            return ResponseEntity.status(201).body(registrations.register(body, req.getRemoteAddr(), requestId));
+        }
         return tx.execute(status->{
             boolean mutation=!method.equals("GET");if(mutation)db.lockWrites();
             // Reload after the mutation lock: concurrent role/status changes take effect now.
@@ -66,6 +74,12 @@ public class SprintApi {
                     return builder.body(contract.json.readValue(row.get("response_body").toString(),Object.class));
                 }
             }
+            if (mutation) {
+                auditContext.setContext(actor.id(), requestId);
+                if (key.equals("POST /invoices/{id}/cancel") || key.equals("POST /payments/{id}/void")) {
+                    auditContext.setReason(ids.get("id"), text(body, "reason"));
+                }
+            }
             Object result=dispatch(method,path,ids,query,body,req,actor);
             int http=((Number)route.get("status")).intValue();String location=null;
             if(http==201 && result instanceof Map<?,?> resultMap && resultMap.get("id")!=null) {
@@ -78,7 +92,9 @@ public class SprintApi {
                 else if(path.endsWith("/updates"))location="/api/tickets/"+ids.get("id")+"/updates";
                 else location="/api/"+root+"/"+resultMap.get("id");
             }
-            if(mutation)audit(actor,key,ids,body,result,req);
+            if (mutation && !auditContext.usesDatabaseAudit()) {
+                audit(actor, key, ids, body, result, req);
+            }
             if(idempotent)db.jdbc().update("INSERT INTO command_result VALUES (?,?,?,?,?)",command,fingerprint,http,location,contract.json.writeValueAsString(result));
             var builder=ResponseEntity.status(http);if(location!=null)builder.location(URI.create(location));
             if(result instanceof FileDownload file)return builder.contentType(MediaType.parseMediaType(file.contentType()))
@@ -95,6 +111,7 @@ public class SprintApi {
         String root=path.split("/")[1],id=ids.get("id"),model=MODELS.get(root);
         if(root.equals("auth"))return handle(method,path,ids,b,req,actor);
         if(method.equals("GET")) {
+            if (root.equals("audit-logs")) return id == null ? auditLogs.list(query) : auditLogs.get(id);
             if(path.endsWith("/expenses")){views.get("MaintenanceFund",id,actor);return views.list("MaintenanceExpense",db.where("MaintenanceExpense","fundId",id),query,actor);}
             if(path.endsWith("/events")){views.get("PaymentIntent",id,actor);return views.list("PaymentEvent",db.where("PaymentEvent","intentId",id),query,actor);}
             if(id!=null && (path.endsWith("/roles") || path.endsWith("/permissions")))return handle(method,path,ids,b,req,actor);
@@ -149,7 +166,21 @@ public class SprintApi {
     }
     private Object redact(Object value) {
         if(value instanceof Map<?,?>) {
-            var safe=new LinkedHashMap<String,Object>();object(value).forEach((k,v)->{String lower=k.toLowerCase(Locale.ROOT);safe.put(k,lower.equals("database64") && v instanceof String data?"[FILE "+(data.length()/4*3)+" bytes]":lower.contains("password") || lower.contains("token") || lower.contains("secret") || lower.equals("identityno")?"[REDACTED]":redact(v));});return safe;
+            var safe = new LinkedHashMap<String, Object>();
+            object(value).forEach((key, item) -> {
+                String lower = key.toLowerCase(Locale.ROOT);
+                if (lower.equals("database64") && item instanceof String data) {
+                    safe.put(key, "[FILE " + (data.length() / 4 * 3) + " bytes]");
+                } else if (lower.equals("reason") && item instanceof String reason) {
+                    safe.put(key, AuditReasonSanitizer.sanitize(reason));
+                } else if (lower.contains("password") || lower.contains("token") || lower.contains("secret")
+                        || lower.equals("identityno")) {
+                    safe.put(key, "[REDACTED]");
+                } else {
+                    safe.put(key, redact(item));
+                }
+            });
+            return safe;
         }
         if(value instanceof Collection<?>c)return c.stream().map(this::redact).toList();return value;
     }

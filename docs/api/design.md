@@ -384,8 +384,8 @@ SERVICE, OTHER.
 File minh chứng: tối đa 3 file/ticket, mỗi file ≤ 5 MB, gửi base64 trong
 TicketCreate.attachments. Chỉ JPG/PNG/WEBP/PDF và chữ ký file (magic bytes) phải
 khớp contentType, nên không phục vụ lại HTML/SVG. Nội dung lưu bytea trong
-ticket_attachment_content, cùng transaction với ticket; audit thay dataBase64
-bằng "[FILE n bytes]". Tải về qua GET /tickets/{id}/attachments/{attachmentId}
+ticket_attachment_content, cùng transaction với ticket. Audit PostgreSQL chỉ
+lưu metadata. H2 thay dataBase64 bằng "[FILE n bytes]". Tải về qua GET /tickets/{id}/attachments/{attachmentId}
 với Content-Disposition attachment và X-Content-Type-Options: nosniff; ticket
 ngoài phạm vi hộ trả 404.
 
@@ -396,6 +396,96 @@ tử, [] gỡ hết, bảng nối khóa ghép đúng ERD. Không khóa/vô hiệ
 quản trị viên ACTIVE cuối cùng. Không xuất password/hash trong profile/user/
 audit/lỗi. Audit append-only server ghi, actorId null cho worker/gateway; che
 password/token/secret/chữ ký/CCCD trước lưu before/after, không chỉ lúc đọc.
+
+### Nhật ký thay đổi dữ liệu trên PostgreSQL (V13)
+
+Flyway nạp migration chung và `classpath:db/{vendor}`. PostgreSQL chạy V13
+và chỉ ghi qua trigger. H2 giữ luồng ghi Java trong `SprintApi` và
+`PaymentIntentService`. Khi khởi động với PostgreSQL, backend kiểm tra 38
+trigger ghi và trigger bảo vệ trước khi đồng bộ quyền. Thiếu trigger thì dừng
+khởi động. Nếu runtime có quyền ghi trực tiếp vào nhật ký, backend ghi cảnh báo.
+
+- Trigger `AFTER` ghi một dòng cho mỗi bản ghi thực sự thay đổi trên 38 bảng.
+  INSERT lưu NEW, DELETE lưu OLD, UPDATE lưu cả hai. Ghi log và nghiệp vụ
+  cùng commit hoặc rollback. Với `user_role` và `role_permission`, entityId lần
+  lượt là userId và roleId, snapshot giữ cả hai khóa.
+- Trước khi ghi nghiệp vụ, backend đặt `app.actor_id` và `app.request_id` bằng
+  `set_config(..., true)` trên cùng kết nối trong transaction. Thiếu actor
+  thì actorId là null. Thiếu requestId thì dùng chung UUID sinh cho transaction.
+  `database_user` lưu riêng tài khoản đăng nhập PostgreSQL (`session_user`).
+- Thao tác đã xác thực và mô phỏng SePay dùng ID người thao tác. Đăng ký,
+  bootstrap, webhook thật và tự động hết hạn dùng actorId null. Khi lệnh tạo
+  hoặc hủy mã QR làm mã cũ hết hạn, cả hai dùng chung requestId và phân biệt
+  actorId. Lệnh phát lại từ `command_result` không ghi thêm nhật ký.
+- Hủy bảng kê và đảo giao dịch thủ công lưu lý do trong `afterData.auditReason`
+  của đúng bản ghi chuyển sang CANCELLED hoặc VOIDED. Backend chuẩn hóa văn bản,
+  che email, chuỗi số dài và ẩn toàn bộ lý do có dấu hiệu chứa thông tin xác thực.
+  Không nhập thông tin cá nhân hoặc bí mật vào trường lý do.
+- Snapshot dùng tên trường camelCase. Trigger che thông tin xác thực, CCCD,
+  điện thoại, ngày sinh, thông tin QR và các trường văn bản nhạy cảm. JSON trong
+  `details` và `snapshot` được xử lý đệ quy, nội dung không đọc được bị che.
+  File chỉ ghi metadata. API lọc cả log HTTP cũ và log V13 trước khi trả về.
+- Sau V13, quản trị viên chạy `tools/setup_audit_roles.sql` với schema BlueMoon
+  đứng đầu `search_path`. Script chuyển quyền sở hữu bảng và hàm sang
+  `bluemoon_migrator`. Cấp role này cho tài khoản migration và chạy DDL với
+  `SET ROLE bluemoon_migrator`. Chỉ cấp `bluemoon_app` cho tài khoản runtime
+  riêng, không có quyền quản trị. Runtime chỉ được đọc `audit_log` và
+  `flyway_schema_history`, được ghi các bảng nghiệp vụ. Trigger kiểm toán
+  ghi với quyền chủ sở hữu. Trigger chặn UPDATE, DELETE và TRUNCATE kể cả khi
+  người gọi có quyền ghi. Chủ sở hữu và superuser vẫn có thể quản lý trigger.
+
+Chạy `./mvnw test -Dtest=PostgresAuditLogTests,PostgresSprintOneTests,AuditReasonSanitizerTests` từ `backend/` với các biến
+`TEST_POSTGRES_URL`, `TEST_POSTGRES_USER`, `TEST_POSTGRES_PASSWORD`. Dùng tài
+khoản quản trị PostgreSQL của môi trường test để thử chuyển quyền sở hữu và
+tạo role tạm trong transaction được rollback.
+
+### Tra cứu nhật ký kiểm toán
+
+Trong giao diện quản trị, mở **Quản trị → Nhật ký kiểm toán**
+(`/nhat-ky-kiem-toan`). Màn hình chỉ đọc, mặc định hiển thị sự kiện mới
+nhất trước. Chọn **Bộ lọc nâng cao** để tìm theo mã người thực hiện, mã
+đối tượng và ngày. Chọn **Đến hết ngày** bao gồm cả ngày đó theo giờ Việt
+Nam. Giao diện gửi mốc kết thúc là 0 giờ ngày tiếp theo.
+
+Chọn **Chi tiết** để so sánh dữ liệu hoặc xem yêu cầu và kết quả của log
+cũ. Chọn **Xem cùng yêu cầu** để tra các sự kiện liên quan. **Quay lại
+danh sách** khôi phục bộ lọc và trang trước đó.
+
+Ảnh minh họa với dữ liệu giả gồm [danh sách sự kiện](../screenshots/audit-logs.png)
+và [chi tiết thay đổi](../screenshots/audit-detail.png).
+
+Hai API GET yêu cầu `audit.read` (mặc định chỉ ADMIN). Dùng Bearer token từ
+`POST /api/auth/login`. Ví dụ tra cứu các thay đổi của bảng kê mới nhất:
+
+```http
+GET /api/audit-logs?entityType=Invoice&action=UPDATE&sort=occurredAt,desc&page=0&size=20
+Authorization: Bearer <access_token>
+```
+
+- `GET /api/audit-logs` trả `AuditLogPage`. Lọc theo `actorId`, `entityType`,
+  `entityId`, `action`, `requestId`, `from`, `to`. Các điều kiện kết hợp bằng AND.
+  So khớp chính xác, phân biệt hoa thường. Khoảng thời gian áp dụng cho
+  `occurredAt` theo quy ước [from, to). Hai mốc bằng nhau trả trang rỗng.
+- Mặc định `page=0&size=20&sort=id,asc`. Cho phép sắp xếp theo `id`, `actorId`,
+  `action`, `entityType`, `entityId`, `occurredAt` hoặc `requestId`. Khi trùng
+  giá trị, sắp xếp tiếp theo `id` cùng chiều. Cỡ trang tối đa 100.
+- `GET /api/audit-logs/{id}` trả một sự kiện. Dùng `requestId` của sự kiện để tìm
+  các thay đổi cùng giao dịch qua `GET /api/audit-logs?requestId=...`. Header
+  `X-Request-Id` của lần tra cứu định danh yêu cầu đọc hiện tại.
+- Log HTTP cũ giữ nguyên các giá trị như `POST`, `users` và cấu trúc
+  `request/result`. Log V13 dùng `INSERT`, `UPDATE`, `DELETE` và tên model
+  như `AppUser`. Hai API dùng chung bộ lọc cho `beforeData` và `afterData`.
+  Chỉ giữ ID kỹ thuật hợp lệ, trạng thái, phiên bản và lý do thuộc mẫu an toàn
+  như “Nhập sai thông tin”. Lý do khác hiện `[REDACTED]`. Snapshot vắng hoặc
+  hỏng trả `null`. Snapshot không còn trường được phép hiển thị trả `{}`.
+  Không trả dữ liệu cư dân, số tiền, thông tin xác thực hoặc `database_user`.
+
+Trong `backend/`, dùng `./mvnw test -Dtest=AuditLogApiTests,AuditLogSanitizerTests,RoleSeparationTests`
+để kiểm tra API trên H2. Khi đã cấu hình các biến PostgreSQL ở trên, chạy
+`./mvnw test -Dtest=PostgresAuditLogApiTests,PostgresSprintOneTests` để kiểm tra
+trên schema tạm với trigger V13.
+
+### Báo cáo
 
 | Báo cáo | Cách tính |
 | --- | --- |

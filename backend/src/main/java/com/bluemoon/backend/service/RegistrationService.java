@@ -25,14 +25,17 @@ public class RegistrationService {
     private final DomainStore db;
     private final IdentityService identities;
 
-    public RegistrationService(DomainStore db, IdentityService identities) {
+    private final AuditContextService auditContext;
+
+    public RegistrationService(DomainStore db, IdentityService identities, AuditContextService auditContext) {
+        this.auditContext = auditContext;
         this.db = db;
         this.identities = identities;
     }
 
     // Business rejections must keep the throttle counter, otherwise CCCDs can be probed for free.
     @Transactional(noRollbackFor = ApiException.class)
-    public Map<String, Object> register(Map<String, Object> b, String ip) {
+    public Map<String, Object> register(Map<String, Object> b, String ip, String requestId) {
         db.lockWrites();
         identities.throttle(IdentityService.sha256("register|" + ip), REGISTER_LIMIT_PER_MINUTE);
         String identityNo = text(b, "identityNo");
@@ -48,6 +51,7 @@ public class RegistrationService {
                 || !db.where("AppUser", "username", identityNo).isEmpty();
         if (taken) throw new ApiException(409, "DUPLICATE_RESOURCE", "CCCD này đã có tài khoản. Vui lòng đăng nhập.");
         String now = Instant.now().toString();
+        auditContext.setSystemContext(requestId);
         var user = db.insert("AppUser", map(
                 "residentId", residentId,
                 "username", identityNo,

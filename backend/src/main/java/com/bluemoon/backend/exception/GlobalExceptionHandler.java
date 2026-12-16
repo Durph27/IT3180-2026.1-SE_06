@@ -9,6 +9,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -26,6 +27,12 @@ public class GlobalExceptionHandler {
         var builder = ResponseEntity.status(e.status());
         if (e.status() == 429) builder.header("Retry-After", "60");
         return builder.body(errors.body(request, e));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<?> handleMethod(HttpRequestMethodNotSupportedException e, HttpServletRequest request) {
+        var error = new ApiException(405, "METHOD_NOT_ALLOWED", "Phương thức HTTP không được hỗ trợ.");
+        return ResponseEntity.status(405).headers(e.getHeaders()).body(errors.body(request, error));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

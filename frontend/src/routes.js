@@ -18,6 +18,7 @@ export const ROUTES = Object.freeze({
   // Old address of the maintenance page; redirects to the maintenance tab of adhocFees.
   maintenanceFunds: '/quy-bao-tri',
   users: '/quan-ly-tai-khoan',
+  auditLogs: '/nhat-ky-kiem-toan',
 })
 
 export const MAINTENANCE_PAGE = `${ROUTES.adhocFees}?tab=bao-tri`

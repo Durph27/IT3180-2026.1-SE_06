@@ -28,7 +28,7 @@ class SprintOneTests {
     @Autowired Contract contract;
     @Autowired DomainStore db;
     private final HttpClient client=HttpClient.newHttpClient();
-    private String admin;
+    String admin;
     private final Map<String,String> roleIds=new HashMap<>();
     record Reply(int status,Map<String,Object> body,HttpResponse<byte[]> response){}
     record Home(String household,String apartment,String occupancy){}

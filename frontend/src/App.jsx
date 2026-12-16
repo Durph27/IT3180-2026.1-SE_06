@@ -15,6 +15,7 @@ import ResidentManagement from './components/ResidentManagement'
 import ResidenceChangeManagement from './components/ResidenceChangeManagement'
 import VehicleManagement from './components/vehicles/VehicleManagement'
 import HomePage from './pages/HomePage'
+import AuditLogsPage from './pages/AuditLogsPage'
 import FamilyPage from './pages/FamilyPage'
 import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
@@ -46,6 +47,7 @@ const PAGE_TITLES = {
   [ROUTES.adhocFees]: 'Phí phát sinh',
   [ROUTES.utilities]: 'Thu hộ',
   [ROUTES.users]: 'Quản lý tài khoản',
+  [ROUTES.auditLogs]: 'Nhật ký kiểm toán',
   [ROUTES.tickets]: 'Phản ánh',
 }
 
@@ -167,6 +169,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.fees} element={<Navigate to={ROUTES.fixedFees} replace />} />
               <Route path={ROUTES.fixedFees} element={<FixedFeesPage onBack={goToOverview} />} />
               <Route path={ROUTES.users} element={<UserManagement onBack={goToOverview} />} />
+              <Route path={ROUTES.auditLogs} element={<AuditLogsPage onBack={goToOverview} />} />
               <Route path={ROUTES.residents} element={<ResidentManagement />} />
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
