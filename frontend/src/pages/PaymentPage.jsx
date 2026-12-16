@@ -76,6 +76,9 @@ function PaymentContent({ householdId, buildingWide = false }) {
   const [selectedReceipt, setSelectedReceipt] = useState(null)
   const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] = useState(null)
   const [isReceiptOpen, setIsReceiptOpen] = useState(false)
+  const [isReceiptJustRecorded, setIsReceiptJustRecorded] = useState(false)
+  const [receiptsByPaymentId, setReceiptsByPaymentId] = useState({})
+  const [downloadingPaymentId, setDownloadingPaymentId] = useState(null)
 
   // Residence reference data
   const [apartments, setApartments] = useState([])
@@ -234,12 +237,18 @@ function PaymentContent({ householdId, buildingWide = false }) {
   // Open view receipt
   const handleViewReceipt = useCallback(async (payment) => {
     setSelectedPaymentForReceipt(payment)
+    setIsReceiptJustRecorded(false)
     try {
-      let receiptData = null
-      if (payment.receiptId) {
-        receiptData = await getReceiptByIdApi(payment.receiptId)
-      } else {
-        receiptData = await getPaymentReceiptApi(payment.id)
+      let receiptData = receiptsByPaymentId[payment.id] || null
+      if (!receiptData) {
+        if (payment.receiptId) {
+          receiptData = await getReceiptByIdApi(payment.receiptId)
+        } else {
+          receiptData = await getPaymentReceiptApi(payment.id)
+        }
+        if (receiptData) {
+          setReceiptsByPaymentId((prev) => ({ ...prev, [payment.id]: receiptData }))
+        }
       }
       setSelectedReceipt(receiptData)
     } catch {
@@ -272,18 +281,44 @@ function PaymentContent({ householdId, buildingWide = false }) {
     } finally {
       setIsReceiptOpen(true)
     }
-  }, [householdMap])
+  }, [householdMap, receiptsByPaymentId])
 
   // Download official PDF
-  const handleDownloadPdf = useCallback(async (receiptId, receiptNo) => {
-    if (!receiptId) return
+  const handleDownloadPdf = useCallback(async (paymentOrReceiptId, maybeReceiptNo) => {
+    const isPaymentObj = typeof paymentOrReceiptId === 'object' && paymentOrReceiptId !== null
+    const payment = isPaymentObj ? paymentOrReceiptId : null
+    if (!isPaymentObj && !paymentOrReceiptId) return
+
+    if (payment) setDownloadingPaymentId(payment.id)
+    setError('')
     try {
+      let receiptId = isPaymentObj ? payment.receiptId : paymentOrReceiptId
+      let receiptNo = isPaymentObj ? payment.receiptNo : maybeReceiptNo
+
+      if (payment && !receiptId) {
+        let cached = receiptsByPaymentId[payment.id]
+        if (!cached) {
+          cached = await getPaymentReceiptApi(payment.id)
+          if (cached) {
+            setReceiptsByPaymentId((prev) => ({ ...prev, [payment.id]: cached }))
+          }
+        }
+        receiptId = cached?.id
+        receiptNo = cached?.receiptNo || cached?.snapshot?.receiptNo || payment.paymentNo
+      }
+
+      if (!receiptId) {
+        setError('Không tìm thấy biên lai cho phiếu thu này.')
+        return
+      }
       const blob = await downloadReceiptPdfApi(receiptId)
       saveBlobAs(blob, `Bien-lai-${receiptNo || receiptId}.pdf`)
     } catch (err) {
       setError(apiErrorMessage(err, 'Không thể tải file PDF biên lai. Vui lòng thử lại.'))
+    } finally {
+      if (payment) setDownloadingPaymentId(null)
     }
-  }, [])
+  }, [receiptsByPaymentId])
 
   // Confirm void payment
   const handleConfirmVoid = async (reason) => {
@@ -312,10 +347,11 @@ function PaymentContent({ householdId, buildingWide = false }) {
     setSuccessMessage(`Đã ghi nhận thành công phiếu thu ${newPayment.paymentNo}.`)
     setPayments((prev) => [newPayment, ...prev])
 
-    // Automatically preview the receipt
     if (newReceipt) {
+      setReceiptsByPaymentId((prev) => ({ ...prev, [newPayment.id]: newReceipt }))
       setSelectedReceipt(newReceipt)
       setSelectedPaymentForReceipt(newPayment)
+      setIsReceiptJustRecorded(true)
       setIsReceiptOpen(true)
     } else {
       handleViewReceipt(newPayment)
@@ -367,13 +403,13 @@ function PaymentContent({ householdId, buildingWide = false }) {
 
       {error && (
         <div className="alert alert-error flex items-start justify-between gap-3" role="alert">
-          <div className="flex items-start gap-2">
+          <div className="flex min-w-0 items-start gap-2">
             <AlertTriangleIcon size={18} className="mt-0.5 shrink-0" />
-            <div>{error}</div>
+            <div className="min-w-0 break-all">{error}</div>
           </div>
           <button
             type="button"
-            className="text-xs font-semibold text-rose-900 underline hover:no-underline"
+            className="shrink-0 text-xs font-semibold text-rose-900 underline hover:no-underline"
             onClick={() => setError('')}
           >
             Đóng
@@ -383,13 +419,13 @@ function PaymentContent({ householdId, buildingWide = false }) {
 
       {successMessage && (
         <div className="alert alert-success flex items-start justify-between gap-3" role="status">
-          <div className="flex items-start gap-2">
+          <div className="flex min-w-0 items-start gap-2">
             <CheckCircleIcon size={18} className="mt-0.5 shrink-0 text-emerald-700" />
-            <div className="font-semibold text-emerald-950">{successMessage}</div>
+            <div className="min-w-0 break-all font-semibold text-emerald-950">{successMessage}</div>
           </div>
           <button
             type="button"
-            className="text-xs font-semibold text-emerald-900 underline hover:no-underline"
+            className="shrink-0 text-xs font-semibold text-emerald-900 underline hover:no-underline"
             onClick={() => setSuccessMessage('')}
           >
             Đóng
@@ -408,18 +444,19 @@ function PaymentContent({ householdId, buildingWide = false }) {
         <StatCard
           label="Thu tiền mặt"
           value={formatMoney(stats.cashPosted)}
+          tone="default"
           icon={CreditCardIcon}
         />
         <StatCard
           label="Thu chuyển khoản & VietQR"
           value={formatMoney(stats.transferPosted)}
-          tone="info"
+          tone="default"
           icon={CreditCardIcon}
         />
         <StatCard
           label="Phiếu đã hủy"
           value={`${stats.voidedCount} phiếu (${formatMoney(stats.voidedAmount)})`}
-          tone={stats.voidedCount > 0 ? 'error' : 'neutral'}
+          tone={stats.voidedCount > 0 ? 'danger' : 'default'}
         />
       </div>
 
@@ -430,6 +467,8 @@ function PaymentContent({ householdId, buildingWide = false }) {
         error={error}
         apartmentMap={apartmentMap}
         householdMap={householdMap}
+        receiptsByPaymentId={receiptsByPaymentId}
+        downloadingPaymentId={downloadingPaymentId}
         onRefresh={handleRefresh}
         onViewReceipt={handleViewReceipt}
         onDownloadPdf={handleDownloadPdf}
@@ -460,6 +499,7 @@ function PaymentContent({ householdId, buildingWide = false }) {
         <VoidPaymentModal
           isOpen={Boolean(selectedPaymentToVoid)}
           payment={selectedPaymentToVoid}
+          receipt={receiptsByPaymentId[selectedPaymentToVoid.id]}
           isVoiding={isVoiding}
           onConfirm={handleConfirmVoid}
           onClose={() => setSelectedPaymentToVoid(null)}
@@ -472,10 +512,12 @@ function PaymentContent({ householdId, buildingWide = false }) {
           isOpen={isReceiptOpen}
           receipt={selectedReceipt}
           payment={selectedPaymentForReceipt}
+          justRecorded={isReceiptJustRecorded}
           onClose={() => {
             setIsReceiptOpen(false)
             setSelectedReceipt(null)
             setSelectedPaymentForReceipt(null)
+            setIsReceiptJustRecorded(false)
           }}
         />
       )}

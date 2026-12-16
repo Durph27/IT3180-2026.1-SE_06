@@ -28,13 +28,13 @@ export default function VoidPaymentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-6 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="void-modal-title"
     >
-      <div className="relative w-full max-w-lg rounded-xl border border-solid border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-0 border-b border-solid border-slate-200 px-6 py-4">
+      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-solid border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-0 border-b border-solid border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2">
             <span className="flex size-8 items-center justify-center rounded-full bg-rose-100 text-rose-700 font-bold text-sm">
               <AlertTriangleIcon size={18} />
@@ -54,35 +54,37 @@ export default function VoidPaymentModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-4 px-6 py-5 text-sm text-slate-600">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-5 text-sm text-slate-600">
             <p>
-              Bạn đang chuẩn bị hủy phiếu thu <strong className="font-mono text-slate-900">{payment.paymentNo}</strong>.
+              Bạn đang chuẩn bị hủy phiếu thu <strong className="break-all font-mono text-slate-900">{payment.paymentNo}</strong>.
             </p>
 
             {/* Summary card */}
             <div className="rounded-lg border border-solid border-slate-200 bg-slate-50 p-4 text-xs space-y-2">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Mã giao dịch:</span>
-                <strong className="font-mono text-slate-800">{payment.paymentNo}</strong>
+              <div className="flex items-start justify-between gap-4">
+                <span className="shrink-0 text-slate-500">Mã giao dịch:</span>
+                <strong className="min-w-0 break-all text-right font-mono text-slate-800">{payment.paymentNo}</strong>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Số biên lai:</span>
-                <strong className="font-mono text-slate-800">{receipt?.receiptNo || '—'}</strong>
+              <div className="flex items-start justify-between gap-4">
+                <span className="shrink-0 text-slate-500">Số biên lai:</span>
+                <strong className="min-w-0 break-all text-right font-mono text-slate-800">
+                  {receipt?.receiptNo || receipt?.snapshot?.receiptNo || payment.receiptNo || '—'}
+                </strong>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Số tiền:</span>
-                <strong className="text-slate-900 text-sm font-bold">{formatMoney(toCents(payment.amount))}</strong>
+              <div className="flex items-start justify-between gap-4">
+                <span className="shrink-0 text-slate-500">Số tiền:</span>
+                <strong className="min-w-0 text-right text-slate-900 text-sm font-bold tabular-nums">{formatMoney(toCents(payment.amount))}</strong>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Hình thức nộp:</span>
-                <span className="text-slate-800 font-medium">
+              <div className="flex items-start justify-between gap-4">
+                <span className="shrink-0 text-slate-500">Hình thức nộp:</span>
+                <span className="min-w-0 text-right text-slate-800 font-medium">
                   {PAYMENT_CHANNEL_LABELS[payment.channel] || payment.channel}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Ngày thu tiền:</span>
-                <span className="text-slate-800">{formatDate(payment.paidAt)}</span>
+              <div className="flex items-start justify-between gap-4">
+                <span className="shrink-0 text-slate-500">Ngày thu tiền:</span>
+                <span className="min-w-0 text-right text-slate-800">{formatDate(payment.paidAt)}</span>
               </div>
             </div>
 
@@ -124,7 +126,7 @@ export default function VoidPaymentModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 border-0 border-t border-solid border-slate-200 bg-slate-50 px-6 py-4 rounded-b-xl">
+          <div className="flex shrink-0 justify-end gap-3 border-0 border-t border-solid border-slate-200 bg-slate-50 px-6 py-4 rounded-b-xl">
             <button
               type="button"
               className="btn btn-secondary"

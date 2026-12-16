@@ -155,7 +155,7 @@ export default function VoluntaryTab() {
           }}
         />
       )}
-      {receipt && <ReceiptModal isOpen receipt={receipt.receipt} payment={receipt.payment} onClose={() => setReceipt(null)} />}
+      {receipt && <ReceiptModal isOpen justRecorded receipt={receipt.receipt} payment={receipt.payment} onClose={() => setReceipt(null)} />}
     </div>
   )
 }

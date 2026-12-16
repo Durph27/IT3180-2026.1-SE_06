@@ -112,6 +112,25 @@ test('VietQrPaymentModal creates EMVCo QR, respects simulationEnabled, and trans
         ? { ...intentBase, status: 'SUCCEEDED', paymentId: 'pay-qr-1', version: 1 }
         : intentBase)
     }
+    if (config.url === '/payments/pay-qr-1/receipt') {
+      return response(config, {
+        id: 'rec-qr-1',
+        receiptNo: 'REC-261216-QR000001',
+        issuedAt: '2026-12-16T01:30:05Z',
+        snapshot: {
+          paymentNo: 'PAY-261216-QR000001',
+          receiptNo: 'REC-261216-QR000001',
+          amount: '250000.00',
+          channel: 'QR',
+          paidAt: '2026-12-16T01:30:00Z',
+          householdCode: 'HH-101',
+          apartmentCodes: ['P101'],
+          payerDisplayName: 'Nguyễn Văn A',
+          recordedByDisplayName: 'Hệ thống (VietQR - SEPAY)',
+          allocations: [{ description: 'Phí quản lý T12', amount: '250000.00' }],
+        },
+      })
+    }
     return response(config, {})
   }
 
@@ -165,6 +184,12 @@ test('VietQrPaymentModal creates EMVCo QR, respects simulationEnabled, and trans
   })
 
   assert.match(document.body.textContent, /Thanh toán thành công!/)
+  assert.match(document.body.textContent, /REC-261216-QR000001/)
+  assert.match(document.body.textContent, /PAY-261216-QR000001/)
+  assert.ok(
+    [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Xem biên lai')),
+    'Receipt preview button should render after settlement'
+  )
   assert.equal(onSuccessCalls, 1)
 
   // Verify simulation button stays hidden when simulationEnabled is false
