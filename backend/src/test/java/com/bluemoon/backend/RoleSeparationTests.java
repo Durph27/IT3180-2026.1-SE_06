@@ -52,6 +52,29 @@ class RoleSeparationTests {
         assertThat(call("POST","/fee-types",map("code",unique(),"name","Phí","basis","PER_M2","mandatory",true,"active",true),admin).status()).isEqualTo(403);
     }
 
+    @Test
+    void onlyAdminCanReadAuditHistory() throws Exception {
+        var page = call("GET", "/audit-logs", null, admin);
+        assertThat(page.status()).isEqualTo(200);
+        String detail = "/audit-logs/" + text(objects(page.body().get("content")).getFirst(), "id");
+        assertThat(call("GET", detail, null, admin).status()).isEqualTo(200);
+        String residentToken = token("RESIDENT");
+        String residentId = text(object(call("GET", "/auth/me", null, residentToken).body().get("user")), "id");
+        try {
+            for (String path : List.of("/audit-logs", detail)) {
+                assertThat(call("GET", path, null, null).status()).isEqualTo(401);
+                assertThat(call("GET", path, null, "invalid").status()).isEqualTo(401);
+                for (String denied : List.of(manager, accountant, authority, residentToken)) {
+                    var response = call("GET", path, null, denied);
+                    assertThat(response.status()).isEqualTo(403);
+                    assertThat(response.body()).containsEntry("code", "PERMISSION_DENIED");
+                }
+            }
+        } finally {
+            db.update("AppUser", residentId, map("status", "LOCKED"));
+        }
+    }
+
     @Test void accountantSeesHouseholdFeesButNoDemographics() throws Exception {
         assertThat(call("GET","/households/"+household,null,accountant).status()).isEqualTo(200);
         assertThat(call("GET","/occupancies",null,accountant).status()).isEqualTo(200);

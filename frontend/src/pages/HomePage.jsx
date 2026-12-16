@@ -565,13 +565,16 @@ export default function HomePage() {
               <p className="mt-1 text-sm text-slate-600">
                 Vai trò Quản trị hệ thống tập trung quản lý tài khoản người dùng, phân vai trò và kiểm soát ma trận quyền hạn theo chuẩn tách bạch nhiệm vụ. Dữ liệu cư trú và nghiệp vụ thu phí thuộc phạm vi Ban quản trị và Kế toán.
               </p>
-              {canManageUsers && (
-                <div className="mt-4">
+              <div className="mt-4 flex flex-wrap gap-2">
+                {canManageUsers && (
                   <Link to={ROUTES.users} className="btn btn-primary btn-sm no-underline">
                     Mở Quản lý tài khoản
                   </Link>
-                </div>
-              )}
+                )}
+                {hasPermission('audit.read') && (
+                  <Link to={ROUTES.auditLogs} className="btn btn-secondary btn-sm no-underline">Nhật ký kiểm toán</Link>
+                )}
+              </div>
             </section>
           )}
 

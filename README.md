@@ -58,10 +58,11 @@ Khi backend và database sẵn sàng, cả `status` và `database` đều trả 
   `docker compose up -d --build backend`.
 - Dừng bằng `docker compose down`. Dữ liệu PostgreSQL vẫn nằm trong volume.
   Đổi `DB_PASSWORD` trong `.env` không đổi mật khẩu đã lưu trong PostgreSQL.
-- sử dụng `psql` bằng lệnh 
-```
-sudo docker compose exec database psql -U postgres -d bluemoon_db
-```
+- Mở `psql` trong container database.
+
+  ```bash
+  sudo docker compose exec database psql -U postgres -d bluemoon_db
+  ```
 
 ## Yêu cầu khi chạy trực tiếp trên máy (không dùng Docker)
 
@@ -139,6 +140,36 @@ Invoke-RestMethod http://localhost:8088/api/health
 Health trả `status=UP`, `database=UP` mới xác nhận PostgreSQL thật vì backend
 thực thi `SELECT 1`. Database chưa sẵn sàng có thể khiến backend không khởi động.
 
+### Tách quyền PostgreSQL cho Audit Log
+
+1. Sao lưu database đích. Dừng các phiên bản backend cũ trước khi nâng cấp.
+   Chạy backend một lần bằng tài khoản sở hữu schema để Flyway áp dụng V13,
+   rồi dừng backend. Chỉ mở ứng dụng cho người dùng sau khi tách quyền.
+2. Trong `psql` tại thư mục gốc, kết nối đúng database bằng tài khoản quản trị.
+   Kiểm tra `SELECT current_database(), current_schema();` rồi chạy các lệnh sau
+   trên schema riêng của BlueMoon. Chọn hai mật khẩu khác nhau khi được hỏi.
+
+   ```sql
+   \set ON_ERROR_STOP on
+   \i tools/setup_audit_roles.sql
+   CREATE ROLE bluemoon_app_login LOGIN IN ROLE bluemoon_app;
+   CREATE ROLE bluemoon_migrator_login LOGIN IN ROLE bluemoon_migrator;
+   \password bluemoon_app_login
+   \password bluemoon_migrator_login
+   ```
+
+3. Đặt `DB_USERNAME=bluemoon_app_login` và `FLYWAY_USERNAME=bluemoon_migrator_login`
+   trong `.env` cùng `DB_PASSWORD` và `FLYWAY_PASSWORD` tương ứng. Khởi động lại
+   rồi kiểm tra `/api/health`. Flyway dùng `SET ROLE bluemoon_migrator`. Nếu bỏ
+   trống cả hai biến `FLYWAY_*`, Flyway dùng chung tài khoản ứng dụng.
+
+Khi nâng cấp một hệ thống đã tách quyền lên V14, chạy lại
+`tools/setup_audit_roles.sql` sau khi Flyway tạo các bảng thông báo và trước
+khi mở lại hệ thống để cấp quyền truy cập các bảng này cho tài khoản ứng dụng.
+
+Các role có phạm vi toàn cụm PostgreSQL. Chỉ tạo login một lần, tránh dùng chung
+giữa các môi trường. Xem [cơ chế kiểm toán](docs/api/design.md#10-quản-trị-kiểm-toán-báo-cáo).
+
 ## 4. Chạy frontend
 
 Terminal thứ hai, từ thư mục gốc:
@@ -155,6 +186,12 @@ Trên macOS/Linux dùng `npm` thay cho `npm.cmd`.
 ## 5. Sao lưu và phục hồi database
 
 Dự án cung cấp công cụ `tools/backup_restore.py` hỗ trợ sao lưu và phục hồi database PostgreSQL. Script tự động đọc thông số kết nối từ file `.env` ở thư mục gốc (hoặc biến môi trường hệ thống).
+
+Sau khi tách quyền, tài khoản ứng dụng vẫn chạy được `backup`. Khi phục hồi,
+dùng `-U` và biến môi trường `PGPASSWORD` của tài khoản quản trị được phép
+tạo đối tượng. Công cụ mặc định bỏ quyền và chủ sở hữu khi khôi phục file
+`.dump`. Từ V13 trở đi, chạy lại `tools/setup_audit_roles.sql` trên schema đã
+phục hồi trước khi khởi động backend.
 
 ### Sao lưu (Backup)
 

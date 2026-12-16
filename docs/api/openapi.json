@@ -9736,7 +9736,7 @@
         ],
         "summary": "Danh sách AuditLog",
         "operationId": "get_audit_logs",
-        "description": "Quyền: `audit.read`.",
+        "description": "Quyền: `audit.read`. Kết hợp các bộ lọc bằng AND, so khớp chính xác. Lọc occurredAt trong [from, to). Giữ nguyên action và entityType của log HTTP cũ và trigger PostgreSQL. Snapshot chỉ chứa các trường được phép hiển thị.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -9759,7 +9759,9 @@
             "name": "entityType",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
             }
           },
           {
@@ -9774,7 +9776,19 @@
             "name": "action",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "description": "Tìm các thay đổi thuộc cùng một yêu cầu.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
             }
           },
           {
@@ -9841,8 +9855,8 @@
           }
         },
         "x-permission": "audit.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/audit-logs/{id}": {
@@ -9852,7 +9866,7 @@
         ],
         "summary": "Chi tiết kiểm toán đã che dữ liệu nhạy cảm",
         "operationId": "get_audit_logs_by_id",
-        "description": "Quyền: `audit.read`.",
+        "description": "Quyền: `audit.read`. Chỉ trả các trường an toàn trong beforeData và afterData. Snapshot vắng hoặc không đọc được trả null. actorId null với tác vụ hệ thống.",
         "parameters": [
           {
             "name": "id",
@@ -9911,8 +9925,8 @@
           }
         },
         "x-permission": "audit.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/payment-intents": {

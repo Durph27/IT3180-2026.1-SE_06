@@ -37,7 +37,7 @@ public class PaymentIntentsController {
             @RequestParam Map<String, String> query,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request) {
-        service.expireStaleIntents();
+        service.expireStaleIntents((String) request.getAttribute("requestId"));
         return api.execute("GET /payment-intents", path, query, body, request);
     }
 
@@ -56,7 +56,7 @@ public class PaymentIntentsController {
             @RequestParam Map<String, String> query,
             @RequestBody(required = false) Map<String, Object> body,
             HttpServletRequest request) {
-        service.expireStaleIntents();
+        service.expireStaleIntents((String) request.getAttribute("requestId"));
         return api.execute("GET /payment-intents/{id}", path, query, body, request);
     }
 
