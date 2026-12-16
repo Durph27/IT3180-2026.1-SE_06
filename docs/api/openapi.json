@@ -7364,9 +7364,9 @@
         "tags": [
           "Thông báo"
         ],
-        "summary": "Danh sách Notice",
+        "summary": "Lịch sử thông báo đã gửi",
         "operationId": "get_notices",
-        "description": "Quyền: `notice.read`.",
+        "description": "Chỉ ADMIN. Mới nhất trước, kèm số người nhận và số người đã đọc.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -7375,25 +7375,12 @@
             "$ref": "#/components/parameters/Size"
           },
           {
-            "$ref": "#/components/parameters/Sort"
-          },
-          {
-            "name": "noticeType",
+            "name": "q",
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "GENERAL",
-                "FEE_REMINDER"
-              ]
-            }
-          },
-          {
-            "name": "periodId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
+              "maxLength": 160,
+              "description": "Tìm theo tiêu đề"
             }
           }
         ],
@@ -7443,17 +7430,17 @@
             "$ref": "#/components/responses/Unavailable"
           }
         },
-        "x-permission": "notice.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-permission": "notice.delivery.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       },
       "post": {
         "tags": [
           "Thông báo"
         ],
-        "summary": "Tạo và đưa thông báo vào hàng đợi",
+        "summary": "Gửi thông báo đến tất cả cư dân",
         "operationId": "post_notices",
-        "description": "Quyền: `notice.write`.\n\nTạo notice + recipients nguyên tử; dispatcher gửi sau commit. Không sửa nội dung đã gửi.",
+        "description": "Chỉ ADMIN. Hệ thống xác định toàn bộ tài khoản RESIDENT đang hoạt động và tạo hộp thư IN_APP trong cùng giao dịch.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -7515,7 +7502,7 @@
           }
         },
         "x-permission": "notice.write",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -7526,7 +7513,7 @@
             }
           }
         },
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/notices/{id}": {
@@ -7534,9 +7521,9 @@
         "tags": [
           "Thông báo"
         ],
-        "summary": "Chi tiết thông báo",
+        "summary": "Chi tiết thông báo đã gửi",
         "operationId": "get_notices_by_id",
-        "description": "Quyền: `notice.read`.",
+        "description": "Chỉ ADMIN.",
         "parameters": [
           {
             "name": "id",
@@ -7594,9 +7581,90 @@
             "$ref": "#/components/responses/Unavailable"
           }
         },
-        "x-permission": "notice.read",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-permission": "notice.delivery.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
+      },
+      "put": {
+        "tags": [
+          "Thông báo"
+        ],
+        "summary": "Cập nhật thông báo đã gửi",
+        "operationId": "put_notices_by_id",
+        "description": "Chỉ ADMIN. Giữ nguyên người nhận. Khi nội dung thay đổi, đặt lại trạng thái chưa đọc và báo lại cho cư dân. Trả 409 nếu phiên bản đã cũ.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "x-permission": "notice.write",
+        "x-implementation-status": "implemented",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeUpdate"
+              }
+            }
+          }
+        },
+        "x-implemented": true
       }
     },
     "/notices/{id}/recipients": {
@@ -7702,9 +7770,9 @@
         "tags": [
           "Thông báo"
         ],
-        "summary": "Danh sách NoticeRecipient",
+        "summary": "Hộp thư của cư dân",
         "operationId": "get_me_notice_recipients",
-        "description": "Quyền: `AUTHENTICATED`.",
+        "description": "Chỉ RESIDENT. Mới nhất trước, giới hạn theo tài khoản đăng nhập.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -7713,18 +7781,20 @@
             "$ref": "#/components/parameters/Size"
           },
           {
-            "$ref": "#/components/parameters/Sort"
-          },
-          {
-            "name": "deliveryStatus",
+            "name": "q",
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "PENDING",
-                "SENT",
-                "FAILED"
-              ]
+              "maxLength": 160,
+              "description": "Tìm theo tiêu đề"
+            }
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -7774,9 +7844,9 @@
             "$ref": "#/components/responses/Unavailable"
           }
         },
-        "x-permission": "AUTHENTICATED",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-permission": "notice.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/notice-recipients/{id}/read": {
@@ -7786,7 +7856,7 @@
         ],
         "summary": "Đánh dấu đã đọc",
         "operationId": "post_notice_recipients_by_id_read",
-        "description": "Quyền: `AUTHENTICATED`.\n\nChỉ userId của chính token; gọi lại giữ nguyên readAt đầu tiên.",
+        "description": "Chỉ RESIDENT sở hữu tin. Giữ nguyên thời điểm đọc đầu tiên.",
         "parameters": [
           {
             "name": "id",
@@ -7795,6 +7865,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -7844,9 +7922,9 @@
             "$ref": "#/components/responses/Unavailable"
           }
         },
-        "x-permission": "AUTHENTICATED",
-        "x-implementation-status": "planned",
-        "x-implemented": false
+        "x-permission": "notice.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
       }
     },
     "/notice-recipients/{id}/retry": {
@@ -12332,6 +12410,163 @@
         "x-implementation-status": "implemented",
         "x-implemented": true
       }
+    },
+    "/me/notice-recipients/summary": {
+      "get": {
+        "tags": [
+          "Thông báo"
+        ],
+        "summary": "Số thông báo và số chưa đọc",
+        "operationId": "get_notice_summary",
+        "description": "Chỉ RESIDENT. Chờ tối đa 25 giây nếu total, unread và revision chưa thay đổi. Sau 204 hãy truy vấn lại.",
+        "parameters": [
+          {
+            "name": "total",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "204": {
+            "description": "Đã có thay đổi hoặc hết thời gian chờ."
+          }
+        },
+        "x-permission": "notice.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
+      }
+    },
+    "/me/notice-recipients/read-all": {
+      "post": {
+        "tags": [
+          "Thông báo"
+        ],
+        "summary": "Đánh dấu tất cả đã đọc",
+        "operationId": "read_all_notices",
+        "description": "Chỉ RESIDENT. Chỉ cập nhật hộp thư của tài khoản hiện tại.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "x-permission": "notice.read",
+        "x-implementation-status": "implemented",
+        "x-implemented": true
+      }
     }
   },
   "components": {
@@ -13641,51 +13876,64 @@
             "format": "uuid",
             "description": "ERD: created_by : uuid FK"
           },
-          "periodId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "ERD: period_id : uuid FK ?"
-          },
           "title": {
             "type": "string",
             "maxLength": 160,
-            "description": "ERD: title : varchar(160)"
+            "description": "ERD: title : varchar(160)",
+            "minLength": 1
           },
           "body": {
             "type": "string",
-            "description": "ERD: body : text"
+            "description": "ERD: body : text",
+            "minLength": 1,
+            "maxLength": 5000
           },
           "noticeType": {
             "type": "string",
             "maxLength": 20,
             "enum": [
               "GENERAL",
-              "FEE_REMINDER"
+              "POWER",
+              "WATER",
+              "URGENT"
             ],
-            "description": "ERD: notice_type : varchar(20)"
+            "description": "ERD: notice_type : varchar(20)",
+            "minLength": 1
           },
           "createdAt": {
             "type": "string",
             "format": "date-time",
             "description": "ERD: created_at : timestamptz"
           },
-          "reminderKey": {
+          "recipientCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "readCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updatedAt": {
             "type": "string",
-            "maxLength": 120,
-            "nullable": true,
-            "description": "ERD: reminder_key : varchar(120) UQ ?"
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "createdBy",
-          "periodId",
           "title",
           "body",
           "noticeType",
           "createdAt",
-          "reminderKey"
+          "recipientCount",
+          "readCount",
+          "version",
+          "updatedAt"
         ]
       },
       "NoticeRecipient": {
@@ -13756,6 +14004,39 @@
             "maxLength": 120,
             "nullable": true,
             "description": "ERD: provider_message_id : varchar(120) ?"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "ERD: title : varchar(160)",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "description": "ERD: body : text",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "noticeType": {
+            "type": "string",
+            "maxLength": 20,
+            "enum": [
+              "GENERAL",
+              "POWER",
+              "WATER",
+              "URGENT"
+            ],
+            "description": "ERD: notice_type : varchar(20)",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -13768,7 +14049,9 @@
           "readAt",
           "attempts",
           "nextRetryAt",
-          "providerMessageId"
+          "providerMessageId",
+          "version",
+          "updatedAt"
         ]
       },
       "Ticket": {
@@ -15530,12 +15813,6 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "periodId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "ERD: period_id : uuid FK ?"
-          },
           "title": {
             "type": "string",
             "maxLength": 160,
@@ -15545,51 +15822,26 @@
           "body": {
             "type": "string",
             "description": "ERD: body : text",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 5000
           },
           "noticeType": {
             "type": "string",
             "maxLength": 20,
             "enum": [
               "GENERAL",
-              "FEE_REMINDER"
+              "POWER",
+              "WATER",
+              "URGENT"
             ],
             "description": "ERD: notice_type : varchar(20)",
             "minLength": 1
-          },
-          "recipients": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "userId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "channel": {
-                  "type": "string",
-                  "enum": [
-                    "IN_APP",
-                    "EMAIL",
-                    "SMS"
-                  ]
-                }
-              },
-              "required": [
-                "userId",
-                "channel"
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 1000
           }
         },
         "required": [
           "title",
           "body",
-          "noticeType",
-          "recipients"
+          "noticeType"
         ]
       },
       "TicketCreate": {
@@ -18742,6 +18994,69 @@
           "sizeBytes",
           "uploadedBy",
           "createdAt"
+        ]
+      },
+      "NoticeSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "total",
+          "unread",
+          "revision"
+        ]
+      },
+      "NoticeUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "ERD: title : varchar(160)",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "description": "ERD: body : text",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "noticeType": {
+            "type": "string",
+            "maxLength": 20,
+            "enum": [
+              "GENERAL",
+              "POWER",
+              "WATER",
+              "URGENT"
+            ],
+            "description": "ERD: notice_type : varchar(20)",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "noticeType",
+          "version"
         ]
       }
     },

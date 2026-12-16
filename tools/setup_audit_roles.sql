@@ -40,13 +40,13 @@ BEGIN
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %I.fn_write_audit_log() FROM PUBLIC', target);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %I.fn_redact_audit_data(jsonb) FROM PUBLIC', target);
 
-    -- Limit ownership changes to audited tables and BlueMoon infrastructure.
+    -- Include audited tables, notice storage and BlueMoon infrastructure.
     FOR relation IN
         SELECT c.relname FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = target AND c.relkind = 'r'
           AND (c.relname IN ('access_session','login_attempt','command_result','business_lock',
-                             'ticket_attachment_content','audit_log','flyway_schema_history')
+                             'ticket_attachment_content','audit_log','flyway_schema_history','notice','notice_recipient')
                OR EXISTS (SELECT FROM pg_trigger WHERE tgrelid = c.oid AND tgname = 'audit_row'))
     LOOP
         EXECUTE format('ALTER TABLE %I.%I OWNER TO %I', target, relation, migrator);

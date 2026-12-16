@@ -134,12 +134,20 @@ cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát
 
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/notices` | Danh sách Notice | — | 200 NoticePage | `notice.read` |
-| POST | `/notices` | Tạo và đưa thông báo vào hàng đợi | NoticeCreate | 201 Notice | `notice.write` |
-| GET | `/notices/{id}` | Chi tiết thông báo | — | 200 Notice | `notice.read` |
+| GET | `/notices` | Lịch sử gửi của ADMIN | — | 200 NoticePage | `notice.delivery.read` |
+| POST | `/notices` | ADMIN gửi đến toàn bộ tài khoản cư dân đang hoạt động | NoticeCreate, Idempotency-Key | 201 Notice | `notice.write` |
+| PUT | `/notices/{id}` | ADMIN cập nhật và báo lại cho người nhận ban đầu | NoticeUpdate, Idempotency-Key | 200 Notice | `notice.write` |
+| GET | `/notices/{id}` | Chi tiết thông báo đã gửi | — | 200 Notice | `notice.delivery.read` |
+| GET | `/me/notice-recipients` | Hộp thư cá nhân | — | 200 NoticeRecipientPage | `notice.read` |
+| GET | `/me/notice-recipients/summary` | Số tin và số chưa đọc, hỗ trợ long polling | — | 200 NoticeSummary hoặc 204 | `notice.read` |
+| POST | `/notice-recipients/{id}/read` | Đánh dấu đã đọc | version (query) | 200 NoticeRecipient | `notice.read` |
+| POST | `/me/notice-recipients/read-all` | Đánh dấu tất cả đã đọc | revision (query) | 200 NoticeSummary | `notice.read` |
+
+Các API thông báo còn trong thiết kế
+
+| Method | Path | Mục đích | Request | Response | Quyền |
+| --- | --- | --- | --- | --- | --- |
 | GET | `/notices/{id}/recipients` | Danh sách NoticeRecipient | — | 200 NoticeRecipientPage | `notice.delivery.read` |
-| GET | `/me/notice-recipients` | Danh sách NoticeRecipient | — | 200 NoticeRecipientPage | `AUTHENTICATED` |
-| POST | `/notice-recipients/{id}/read` | Đánh dấu đã đọc | — | 200 NoticeRecipient | `AUTHENTICATED` |
 | POST | `/notice-recipients/{id}/retry` | Gửi lại thông báo lỗi | — | 200 NoticeRecipient | `notice.write` |
 | POST | `/notices/fee-reminders` | Tạo nhắc phí cho các hộ có nợ | ReminderRequest | 200 ReminderResult | `notice.remind` |
 

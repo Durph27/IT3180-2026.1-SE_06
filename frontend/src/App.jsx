@@ -23,6 +23,8 @@ import ReportsPage from './pages/ReportsPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
 import FixedFeesPage from './pages/FixedFeesPage'
 import UtilityPage from './pages/UtilityPage'
+import { useNoticeSummary } from './hooks/useNoticeSummary'
+import NoticesPage from './pages/NoticesPage'
 import TicketsPage from './pages/TicketsPage'
 import RoleGuard from './components/RoleGuard'
 import ForbiddenView from './components/ForbiddenView'
@@ -47,6 +49,8 @@ const PAGE_TITLES = {
   [ROUTES.adhocFees]: 'Phí phát sinh',
   [ROUTES.utilities]: 'Thu hộ',
   [ROUTES.users]: 'Quản lý tài khoản',
+  [ROUTES.notices]: 'Thông báo',
+  [ROUTES.sentNotices]: 'Thông báo đã gửi',
   [ROUTES.auditLogs]: 'Nhật ký kiểm toán',
   [ROUTES.tickets]: 'Phản ánh',
 }
@@ -108,13 +112,15 @@ function ReturnAfterLogin() {
 
 function Workspace({ onLogout }) {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
+  const [latestSentId, setLatestSentId] = useState('sent')
   const [isNavOpen, setIsNavOpen] = useState(false)
   const menuButtonRef = useRef(null)
   const hasUnpaidBills = useHasUnpaidBills()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const pageKey = pathname.replace(/\/+$/, '').toLowerCase()
-  const { hasRole } = useAuth()
+  const { hasRole, hasPermission } = useAuth()
+  const notices = useNoticeSummary(hasRole('RESIDENT') && hasPermission('notice.read'))
   // Residents call the bills page "Khoản thu"; for staff it is "Đợt thu".
   const residentBilling = pageKey === ROUTES.billing && !STAFF_ROLES.some((role) => hasRole(role))
   const title = residentBilling ? 'Khoản thu' : PAGE_TITLES[pageKey] ?? 'Không tìm thấy trang'
@@ -149,6 +155,8 @@ function Workspace({ onLogout }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
+          notices={notices}
+          onNoticeSent={setLatestSentId}
           title={title}
           isMenuOpen={isNavOpen}
           menuButtonRef={menuButtonRef}
@@ -174,6 +182,8 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
               <Route path={ROUTES.vehicles} element={<VehicleManagement onBack={goToOverview} />} />
+              <Route path={ROUTES.notices} element={<NoticesPage key="inbox" summary={notices.summary} onBack={goToOverview} />} />
+              <Route path={ROUTES.sentNotices} element={<NoticesPage key={latestSentId} history onBack={goToOverview} />} />
               <Route path={ROUTES.tickets} element={<TicketsPage onBack={goToOverview} />} />
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />

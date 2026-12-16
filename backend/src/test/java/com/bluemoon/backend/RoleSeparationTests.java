@@ -59,14 +59,19 @@ class RoleSeparationTests {
         String detail = "/audit-logs/" + text(objects(page.body().get("content")).getFirst(), "id");
         assertThat(call("GET", detail, null, admin).status()).isEqualTo(200);
         String residentToken = token("RESIDENT");
-        for (String path : List.of("/audit-logs", detail)) {
-            assertThat(call("GET", path, null, null).status()).isEqualTo(401);
-            assertThat(call("GET", path, null, "invalid").status()).isEqualTo(401);
-            for (String denied : List.of(manager, accountant, authority, residentToken)) {
-                var response = call("GET", path, null, denied);
-                assertThat(response.status()).isEqualTo(403);
-                assertThat(response.body()).containsEntry("code", "PERMISSION_DENIED");
+        String residentId = text(object(call("GET", "/auth/me", null, residentToken).body().get("user")), "id");
+        try {
+            for (String path : List.of("/audit-logs", detail)) {
+                assertThat(call("GET", path, null, null).status()).isEqualTo(401);
+                assertThat(call("GET", path, null, "invalid").status()).isEqualTo(401);
+                for (String denied : List.of(manager, accountant, authority, residentToken)) {
+                    var response = call("GET", path, null, denied);
+                    assertThat(response.status()).isEqualTo(403);
+                    assertThat(response.body()).containsEntry("code", "PERMISSION_DENIED");
+                }
             }
+        } finally {
+            db.update("AppUser", residentId, map("status", "LOCKED"));
         }
     }
 
@@ -124,6 +129,77 @@ class RoleSeparationTests {
         assertThat(granted("ADMIN")).doesNotContain("invoice.read").contains("user.read","rbac.manage");
     }
 
+    @Test void noticesAreAdminOnlyAndDeliveredOncePerActiveResidentAccount() throws Exception {
+        String inbox = "/me/notice-recipients", summary = inbox + "/summary";
+        var payload = map("title", "Lịch cắt điện", "body", "Từ 8h đến 10h", "noticeType", "POWER");
+        String key = unique();
+        assertThat(call("POST", "/notices", payload, admin, key).status()).isEqualTo(422);
+        String first = token("RESIDENT"), second = token("RESIDENT"), locked = token("RESIDENT");
+        var lockedId = text(object(call("GET", "/auth/me", null, locked).body().get("user")), "id");
+        db.update("AppUser", lockedId, map("status", "LOCKED"));
+        for (String other : List.of(manager, accountant, authority, first)) {
+            assertThat(call("POST", "/notices", payload, other, key).status()).isEqualTo(403);
+            assertThat(call("GET", "/notices", null, other).status()).isEqualTo(403);
+        }
+        assertThat(call("GET", inbox, null, admin).status()).isEqualTo(403);
+        assertThat(call("POST", "/notices", payload, admin).status()).isEqualTo(400);
+        assertThat(call("POST", "/notices", map("title","  ","noticeType","GENERAL","body","X"), admin, key).status()).isEqualTo(400);
+        assertThat(call("GET", summary, null, first).body()).containsEntry("unread", 0);
+
+        var waiting = HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api"+summary+"?total=0&unread=0"))
+                .header("Authorization", "Bearer "+first).GET().build();
+        var change = client.sendAsync(waiting, HttpResponse.BodyHandlers.ofString());
+        var sent = call("POST", "/notices", payload, admin, key);
+        String notice = created(sent);
+        assertThat(sent.body()).containsEntry("recipientCount", 2).containsEntry("readCount", 0);
+        // A concurrent subscription either sees the new counts directly or receives a wakeup.
+        assertThat(change.get(5, java.util.concurrent.TimeUnit.SECONDS).statusCode()).isIn(200, 204);
+        assertThat(created(call("POST", "/notices", payload, admin, key))).isEqualTo(notice);
+        assertThat(call("GET", "/notices?q=l%E1%BB%8Bch", null, admin).body()).containsEntry("totalElements", 1);
+        assertThat(call("GET", "/notices/"+notice, null, first).status()).isEqualTo(403);
+        db.update("AppUser", lockedId, map("status", "ACTIVE"));
+        assertThat(call("GET", inbox, null, locked).body()).containsEntry("totalElements", 0);
+        var delivery = objects(call("GET", inbox+"?unread=true", null, first).body().get("content")).getFirst();
+        assertThat(delivery).containsEntry("noticeId", notice).containsEntry("readAt", null).containsEntry("body", payload.get("body"));
+        String read = "/notice-recipients/"+delivery.get("id")+"/read";
+        assertThat(call("POST", read, null, second).status()).isEqualTo(404);
+        var readAt = call("POST", read, null, first).body().get("readAt");
+        assertThat(readAt).isNotNull();
+        assertThat(call("POST", read, null, first).body()).containsEntry("readAt", readAt);
+        assertThat(call("GET", inbox+"?unread=true", null, first).body()).containsEntry("totalElements", 0);
+        assertThat(call("GET", summary, null, second).body()).containsEntry("unread", 1);
+        assertThat(call("GET", "/notices/"+notice, null, admin).body()).containsEntry("readCount", 1);
+        assertThat(call("POST", inbox+"/read-all", null, second).body()).containsEntry("unread", 0);
+        assertThat(call("GET", "/notices/"+notice, null, admin).body()).containsEntry("readCount", 2);
+
+        String path = "/notices/"+notice, editKey = unique();
+        var edit = map("title", "Đổi lịch", "body", "Từ 9h đến 11h", "noticeType", "URGENT", "version", 1);
+        for (String other : List.of(manager, accountant, authority, first))
+            assertThat(call("PUT", path, edit, other, editKey).status()).isEqualTo(403);
+        var updated = call("PUT", path, edit, admin, editKey);
+        assertThat(updated.status()).as(updated.body().toString()).isEqualTo(200);
+        assertThat(updated.body()).containsEntry("id", notice).containsEntry("readCount", 0).containsEntry("recipientCount", 2)
+                .containsEntry("version", 2).containsEntry("createdAt", sent.body().get("createdAt"));
+        assertThat(updated.body().get("updatedAt")).isNotNull();
+        assertThat(call("GET", "/notices", null, admin).body()).containsEntry("totalElements", 1);
+        assertThat(call("GET", inbox, null, locked).body()).containsEntry("totalElements", 0);
+        assertThat(call("POST", read+"?version=1", null, first).status()).isEqualTo(409);
+        assertThat(call("POST", inbox+"/read-all?revision=1", null, first).status()).isEqualTo(409);
+        var revised = objects(call("GET", inbox+"?unread=true", null, first).body().get("content")).getFirst();
+        assertThat(revised).containsEntry("id", delivery.get("id")).containsEntry("noticeId", notice)
+                .containsEntry("body", edit.get("body")).containsEntry("readAt", null).containsEntry("version", 2);
+        assertThat(call("POST", read+"?version=2", null, first).status()).isEqualTo(200);
+        assertThat(call("PUT", path, edit, admin, editKey).status()).isEqualTo(200);
+        assertThat(call("PUT", path, edit, admin, unique()).status()).isEqualTo(409);
+        edit.put("version", 2);
+        assertThat(call("PUT", path, edit, admin, unique()).body()).containsEntry("readCount", 1).containsEntry("version", 2);
+        edit.put("body", "Từ 10h đến 11h");
+        assertThat(call("PUT", path, edit, admin, unique()).status()).isEqualTo(200);
+        // The second recipient had not read version 2. Their counts are unchanged.
+        assertThat(call("GET", summary+"?total=1&unread=1&revision=2", null, second).body())
+                .containsEntry("total", 1).containsEntry("unread", 1).containsEntry("revision", 3);
+    }
+
     private List<String> granted(String role) {
         return db.jdbc().queryForList("SELECT p.code FROM role_permission rp JOIN app_permission p ON p.id=rp.permission_id JOIN app_role r ON r.id=rp.role_id WHERE r.code=?",String.class,role);
     }
@@ -145,7 +221,11 @@ class RoleSeparationTests {
         return text(reply.body(),"accessToken");
     }
     private Reply call(String method,String path,Object body,String token) throws Exception {
+        return call(method,path,body,token,null);
+    }
+    private Reply call(String method,String path,Object body,String token,String key) throws Exception {
         var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api"+path)).header("Content-Type","application/json");
+        if(key!=null)request.header("Idempotency-Key",key);
         if(token!=null)request.header("Authorization","Bearer "+token);
         request.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(contract.json.writeValueAsString(body)));
         var response=client.send(request.build(),HttpResponse.BodyHandlers.ofByteArray());

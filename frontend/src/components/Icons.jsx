@@ -397,3 +397,11 @@ export function ClockIcon({ size = 18, className = '' }) {
     </svg>
   )
 }
+
+export function BellIcon({ size = 20, className = '' }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2.5 2.5 0 0 0 4 0" />
+    </svg>
+  )
+}

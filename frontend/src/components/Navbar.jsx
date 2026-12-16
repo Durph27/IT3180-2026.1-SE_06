@@ -6,7 +6,7 @@ import { STAFF_ROLES } from '../utils/billingUtils'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
 import TicketFormModal from './tickets/TicketFormModal'
 import { dataCorrectionTitle } from '../utils/ticketValidation'
-import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BellIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ReceiptTaxIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -50,6 +50,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canViewUtilities = isStaff && hasPermission('provider.read')
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
+  const showHistory = hasRole('ADMIN') && hasPermission('notice.delivery.read')
   const canManageUsers = hasPermission('user.read')
   const canReadAudit = hasPermission('audit.read')
   const reportHouseholds = hasRole('RESIDENT') ? householdIds.filter((householdId) => hasPermission('ticket.write', { householdId })) : []
@@ -104,10 +105,11 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
             </div>
           </div>
-          {(canManageUsers || canReadAudit) && (
+          {(canManageUsers || showHistory || canReadAudit) && (
             <div>
               <p className={GROUP_LABEL}>Quản trị</p>
               <div className="flex flex-col gap-1">
+                {showHistory && <NavItem to={ROUTES.sentNotices} label="Thông báo đã gửi" icon={BellIcon} {...itemProps} />}
                 {canManageUsers && <NavItem to={ROUTES.users} label="Quản lý tài khoản" icon={ShieldCheckIcon} {...itemProps} />}
                 {canReadAudit && <NavItem to={ROUTES.auditLogs} label="Nhật ký kiểm toán" icon={ClockIcon} {...itemProps} />}
               </div>

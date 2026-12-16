@@ -7,7 +7,7 @@ import java.util.*;
  * startup prunes anything outside it, and PUT /roles/{id}/permissions may only narrow it.
  *
  * <ul>
- *   <li>ADMIN (Quản trị hệ thống): accounts, roles and audit only; no residence or fee data.</li>
+ *   <li>ADMIN (Quản trị hệ thống): accounts, roles, audit and building notices; no residence or fee data.</li>
  *   <li>MANAGER (Ban quản trị): residence, read-only fee collection, and the accounts it is allowed to manage.</li>
  *   <li>ACCOUNTANT (Kế toán): all fee operations (schedules, billing periods, invoices, payments) per household;
  *       household/apartment codes as context but no demographics.</li>
@@ -30,17 +30,18 @@ public final class RolePolicy {
     public static boolean allows(String role, String permission) {
         String group = permission.substring(0, permission.indexOf('.'));
         return switch (role) {
-            case "ADMIN" -> Set.of("user","role","rbac","audit").contains(group);
+            case "ADMIN" -> Set.of("user","role","rbac","audit").contains(group)
+                || Set.of("notice.write","notice.delivery.read").contains(permission);
             // Fee collection is view-only for the board: creating, issuing and collecting belong to ACCOUNTANT.
             case "MANAGER" -> RESIDENCE_GROUPS.contains(group) && !permission.equals("household.family.write")
                 || FINANCE_GROUPS.contains(group) && permission.endsWith(".read") && !Set.of("payment-intent","payment-event").contains(group)
                 || Set.of("report.revenue","report.debts","report.collections","report.contributions").contains(permission)
                 || Set.of("user.read","user.write","user.manage").contains(permission)
-                || Set.of("notice","ticket").contains(group) && !permission.equals("notice.remind");
+                || group.equals("ticket");
             // Household and occupancy codes tie a bill to an apartment; people, members and residence
             // history stay hidden (GET /households/{id}/members requires resident.read).
             case "ACCOUNTANT" -> FINANCE_GROUPS.contains(group) && !permission.equals("payment-intent.create")
-                || Set.of("building.read","apartment.read","household.read","occupancy.read","notice.read","notice.remind").contains(permission);
+                || Set.of("building.read","apartment.read","household.read","occupancy.read","notice.remind").contains(permission);
             case "AUTHORITY" -> RESIDENCE_READ.contains(permission);
             case "RESIDENT" -> Set.of("household.family.write","building.read","apartment.read","household.read","occupancy.read","resident.read",
                 "vehicle.read","fee-type.read","fee-rate.read","billing-period.read","invoice.read","campaign.read","contribution.read",

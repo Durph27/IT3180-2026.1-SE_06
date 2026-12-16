@@ -12,6 +12,8 @@ export const ROUTES = Object.freeze({
   residenceChanges: '/tam-tru-tam-vang',
   vehicles: '/phuong-tien',
   tickets: '/phan-anh',
+  notices: '/thong-bao',
+  sentNotices: '/thong-bao/da-gui',
   fixedFees: '/phi-dinh-ky',
   adhocFees: '/phi-phat-sinh',
   utilities: '/thu-ho',
