@@ -980,12 +980,18 @@ h1, h2, h3, h4, p {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     padding: 10px 18px !important;
     border-bottom: 1px solid var(--slate-100);
   }
 
+  .modern-table td > * {
+    min-width: 0;
+  }
+
   .modern-table td::before {
     content: attr(data-label);
+    flex-shrink: 0;
     font-weight: 700;
     font-size: 0.78rem;
     color: var(--slate-500);
@@ -2207,4 +2213,37 @@ progress.overview-progress::-moz-progress-bar {
   background: var(--progress-bar-fill, var(--primary));
   border-radius: 9999px;
   transition: inline-size 0.3s ease;
+}
+
+/* Compact padding for multi-column payment ledger table */
+.payment-ledger-table th,
+.payment-ledger-table td {
+  padding: 12px 14px;
+}
+
+/* Print isolation for electronic receipt modal */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible !important;
+  }
+
+  #printable-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
 }

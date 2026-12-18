@@ -411,7 +411,7 @@ export default function StaffPeriodsTab({ onOpenFees }) {
           }}
         />
       )}
-      {receipt && <ReceiptModal isOpen receipt={receipt.receipt} payment={receipt.payment} onClose={() => setReceipt(null)} />}
+      {receipt && <ReceiptModal isOpen justRecorded receipt={receipt.receipt} payment={receipt.payment} onClose={() => setReceipt(null)} />}
       {lineInvoice && (
         <AddInvoiceLineModal
           isOpen

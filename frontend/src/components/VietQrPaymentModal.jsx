@@ -19,10 +19,12 @@ import {
   ClockIcon,
   CopyIcon,
   DownloadIcon,
+  FileTextIcon,
   QrCodeIcon,
   RefreshIcon,
   XIcon,
 } from './Icons'
+import ReceiptModal from './ReceiptModal'
 
 const POLL_INTERVAL_MS = 3000
 const QUICK_AMOUNTS = [50000, 100000, 200000, 500000]
@@ -69,6 +71,9 @@ function VietQrModalBody({
   const [creating, setCreating] = useState(mode === 'invoice' && unpaidLines.length > 0)
   const [submittingAction, setSubmittingAction] = useState(false)
   const [downloadingReceipt, setDownloadingReceipt] = useState(false)
+  const [settledReceipt, setSettledReceipt] = useState(null)
+  const [showReceiptPreview, setShowReceiptPreview] = useState(false)
+  const [loadingReceiptPreview, setLoadingReceiptPreview] = useState(false)
   const [error, setError] = useState('')
   const [copiedField, setCopiedField] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -187,6 +192,22 @@ function VietQrModalBody({
     }
   }, [intent, onSuccess])
 
+  // Fetch settled receipt metadata automatically so post-payment view shows receipt/payment codes
+  useEffect(() => {
+    if (intent?.status !== 'SUCCEEDED' || !intent?.paymentId) return undefined
+    let active = true
+    getPaymentReceiptApi(intent.paymentId)
+      .then((data) => {
+        if (active && data && (data.id || data.receiptNo)) {
+          setSettledReceipt(data)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [intent?.status, intent?.paymentId])
+
   const toggleLine = (lineId) => {
     setSelectedIds((prev) =>
       prev.includes(lineId) ? prev.filter((id) => id !== lineId) : [...prev, lineId]
@@ -300,13 +321,41 @@ function VietQrModalBody({
     setDownloadingReceipt(true)
     setError('')
     try {
-      const receipt = await getPaymentReceiptApi(intent.paymentId)
+      const receipt = settledReceipt?.id ? settledReceipt : await getPaymentReceiptApi(intent.paymentId)
+      if (!receipt?.id) {
+        setError('Không tìm thấy biên lai để tải PDF.')
+        return
+      }
+      if (!settledReceipt?.id) setSettledReceipt(receipt)
       const blob = await downloadReceiptPdfApi(receipt.id)
       saveBlobAs(blob, `bien-lai-${receipt.receiptNo || intent.merchantOrderId}.pdf`)
     } catch (err) {
       setError(apiErrorMessage(err, 'Không thể tải biên lai PDF.'))
     } finally {
       setDownloadingReceipt(false)
+    }
+  }
+
+  const handleOpenReceiptPreview = async () => {
+    if (!intent?.paymentId) return
+    if (settledReceipt?.id) {
+      setShowReceiptPreview(true)
+      return
+    }
+    setLoadingReceiptPreview(true)
+    setError('')
+    try {
+      const receipt = await getPaymentReceiptApi(intent.paymentId)
+      if (receipt && (receipt.id || receipt.receiptNo)) {
+        setSettledReceipt(receipt)
+        setShowReceiptPreview(true)
+      } else {
+        setError('Chưa có dữ liệu biên lai cho giao dịch này.')
+      }
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Không thể tải thông tin biên lai.'))
+    } finally {
+      setLoadingReceiptPreview(false)
     }
   }
 
@@ -332,13 +381,13 @@ function VietQrModalBody({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-6 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="vietqr-modal-title"
     >
-      <div className="relative w-full max-w-xl rounded-2xl border border-solid border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-0 border-b border-solid border-slate-200 px-6 py-4">
+      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-solid border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-0 border-b border-solid border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-lg bg-indigo-50 text-indigo-700">
               <QrCodeIcon size={20} />
@@ -362,7 +411,7 @@ function VietQrModalBody({
           </button>
         </div>
 
-        <div className="space-y-4 p-6">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-6">
           {error && (
             <div className="alert alert-error flex items-center gap-2" role="alert">
               <AlertTriangleIcon size={16} className="shrink-0" />
@@ -439,23 +488,52 @@ function VietQrModalBody({
                   Hệ thống đã ghi nhận khoản thanh toán và cập nhật công nợ cho căn hộ của bạn.
                 </p>
               </div>
-              <div className="rounded-xl border border-solid border-emerald-200 bg-emerald-50/70 p-4 text-left text-sm">
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-600">Số tiền đã thanh toán</span>
-                  <strong className="font-extrabold text-emerald-800 tabular-nums">
+              <div className="divide-y divide-emerald-100 rounded-xl border border-solid border-emerald-200 bg-emerald-50/70 px-4 py-1 text-left text-sm">
+                <div className="flex items-start justify-between gap-4 py-2">
+                  <span className="shrink-0 text-slate-600">Số tiền đã thanh toán</span>
+                  <strong className="min-w-0 text-right font-extrabold text-emerald-800 tabular-nums">
                     {formatMoney(toCents(intent.expectedAmount))}
                   </strong>
                 </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-600">Mã đơn thanh toán</span>
-                  <strong className="font-mono text-slate-900">{intent.merchantOrderId}</strong>
+                <div className="flex items-start justify-between gap-4 py-2">
+                  <span className="shrink-0 text-slate-600">Mã đơn thanh toán</span>
+                  <strong className="min-w-0 break-all text-right font-mono text-slate-900">
+                    {intent.merchantOrderId}
+                  </strong>
                 </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-600">Kênh thanh toán</span>
-                  <strong className="text-slate-900">VietQR (SePay)</strong>
+                {(settledReceipt?.receiptNo || settledReceipt?.snapshot?.receiptNo) && (
+                  <div className="flex items-start justify-between gap-4 py-2">
+                    <span className="shrink-0 text-slate-600">Số biên lai</span>
+                    <strong className="min-w-0 break-all text-right font-mono text-slate-900">
+                      {settledReceipt.receiptNo || settledReceipt.snapshot?.receiptNo}
+                    </strong>
+                  </div>
+                )}
+                {settledReceipt?.snapshot?.paymentNo && (
+                  <div className="flex items-start justify-between gap-4 py-2">
+                    <span className="shrink-0 text-slate-600">Số phiếu thu</span>
+                    <strong className="min-w-0 break-all text-right font-mono text-slate-900">
+                      {settledReceipt.snapshot.paymentNo}
+                    </strong>
+                  </div>
+                )}
+                <div className="flex items-start justify-between gap-4 py-2">
+                  <span className="shrink-0 text-slate-600">Kênh thanh toán</span>
+                  <strong className="min-w-0 text-right text-slate-900">VietQR (SePay)</strong>
                 </div>
               </div>
               <div className="flex flex-wrap justify-center gap-3">
+                {intent.paymentId && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={loadingReceiptPreview}
+                    onClick={handleOpenReceiptPreview}
+                  >
+                    <FileTextIcon size={16} />
+                    {loadingReceiptPreview ? 'Đang mở biên lai…' : 'Xem biên lai'}
+                  </button>
+                )}
                 {intent.paymentId && (
                   <button
                     type="button"
@@ -657,6 +735,15 @@ function VietQrModalBody({
           )}
         </div>
       </div>
+
+      {showReceiptPreview && settledReceipt && (
+        <ReceiptModal
+          isOpen
+          justRecorded
+          receipt={settledReceipt}
+          onClose={() => setShowReceiptPreview(false)}
+        />
+      )}
     </div>
   )
 }

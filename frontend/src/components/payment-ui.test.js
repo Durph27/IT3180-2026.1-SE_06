@@ -295,3 +295,67 @@ test('PaymentPage renders PageHeader and StatCards for ACCOUNTANT, denies AUTHOR
   const authorityHtml = render(authorityContext, PaymentPage, {})
   assert.match(authorityHtml, /403|Từ chối truy cập|Bạn không có quyền/)
 })
+
+test('PaymentListTable, ReceiptModal, and VoidPaymentModal handle 39-char IDs and justRecorded state safely', () => {
+  const longPaymentNo = 'PAY7b4c2d1e-9f01-4a2b-8c3d-5e6f7a8b9c0d'
+  const longReceiptNo = 'REC1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d'
+  const payment = {
+    id: 'pay-long',
+    paymentNo: longPaymentNo,
+    householdId: 'hh-1',
+    channel: 'QR',
+    externalRef: 'SEPAY-TX-999999999999999999999999',
+    amount: '350000.00',
+    paidAt: '2026-12-16T01:30:00Z',
+    recordedBy: '11111111-2222-3333-4444-555555555555',
+    status: 'POSTED',
+    allocations: [],
+  }
+  const receipt = {
+    id: 'rec-long',
+    receiptNo: longReceiptNo,
+    status: 'POSTED',
+    issuedAt: '2026-12-16T01:30:05Z',
+    snapshot: {
+      paymentNo: longPaymentNo,
+      receiptNo: longReceiptNo,
+      amount: '350000.00',
+      channel: 'QR',
+      paidAt: '2026-12-16T01:30:00Z',
+      householdCode: 'HH-101',
+      apartmentCodes: ['A-101'],
+      payerDisplayName: 'Nguyễn Văn A',
+      recordedByDisplayName: 'Hệ thống (VietQR - SEPAY)',
+      allocations: [{ description: 'Phí quản lý T12', amount: '350000.00' }],
+    },
+  }
+
+  const tableHtml = renderToStaticMarkup(
+    h(PaymentListTable, {
+      payments: [payment],
+      receiptsByPaymentId: { 'pay-long': receipt },
+      householdMap: { 'hh-1': { id: 'hh-1', code: 'HH-101', headName: 'Nguyễn Văn A', apartmentCode: 'A-101' } },
+      onViewReceipt() {},
+      onDownloadPdf() {},
+    })
+  )
+  assert.match(tableHtml, new RegExp(longPaymentNo))
+  assert.match(tableHtml, new RegExp(longReceiptNo))
+  assert.match(tableHtml, /truncate/)
+  assert.match(tableHtml, /Tải PDF biên lai/)
+
+  const modalHtml = renderToStaticMarkup(
+    h(ReceiptModal, { isOpen: true, justRecorded: true, receipt, payment })
+  )
+  assert.match(modalHtml, /Thanh toán hoàn tất!/)
+  assert.match(modalHtml, new RegExp(longReceiptNo))
+  assert.match(modalHtml, new RegExp(longPaymentNo))
+  assert.match(modalHtml, /break-all/)
+
+  const voidHtml = renderToStaticMarkup(
+    h(VoidPaymentModal, { isOpen: true, payment, receipt })
+  )
+  assert.match(voidHtml, new RegExp(longPaymentNo))
+  assert.match(voidHtml, new RegExp(longReceiptNo))
+  assert.match(voidHtml, /break-all/)
+})

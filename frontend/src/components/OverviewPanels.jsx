@@ -247,9 +247,11 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
       ) : (
         <ul className="mt-3 divide-y divide-slate-100 p-0 list-none m-0">
           {recentPayments.map((pay) => (
-            <li key={pay.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-              <div className="min-w-0">
-                <span className="font-mono font-bold text-slate-900">{pay.paymentNo}</span>
+            <li key={pay.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+              <div className="min-w-0 flex-1">
+                <span className="block truncate font-mono font-bold text-slate-900" title={pay.paymentNo}>
+                  {pay.paymentNo}
+                </span>
                 <span className="mt-0.5 block text-slate-500">
                   {PAYMENT_CHANNEL_LABELS[pay.channel] || pay.channel} · {formatDateTime(pay.paidAt)}
                 </span>
@@ -395,12 +397,14 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
             ) : (
               <ul className="mt-2 space-y-2 p-0 list-none m-0">
                 {recentPayments.map((pay) => (
-                  <li key={pay.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span>
-                      <strong className="font-mono text-slate-900">{pay.paymentNo}</strong>
+                  <li key={pay.id} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate font-mono text-slate-900" title={pay.paymentNo}>
+                        {pay.paymentNo}
+                      </strong>
                       <span className="block text-slate-500">{formatDateTime(pay.paidAt)}</span>
                     </span>
-                    <strong className="font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
+                    <strong className="shrink-0 font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
                   </li>
                 ))}
               </ul>

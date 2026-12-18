@@ -10,6 +10,8 @@ import {
   TrashIcon,
   FileTextIcon,
   AlertTriangleIcon,
+  CopyIcon,
+  CheckCircleIcon,
 } from './Icons'
 
 const PAGE_SIZE = 15
@@ -20,6 +22,8 @@ export default function PaymentListTable({
   error = '',
   apartmentMap = {},
   householdMap = {},
+  receiptsByPaymentId = {},
+  downloadingPaymentId = null,
   onRefresh,
   onViewReceipt,
   onDownloadPdf,
@@ -31,6 +35,19 @@ export default function PaymentListTable({
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [page, setPage] = useState(0)
   const [expandedIds, setExpandedIds] = useState(() => new Set())
+  const [copiedId, setCopiedId] = useState('')
+
+  const copyCode = async (e, key, value) => {
+    e.stopPropagation()
+    if (!value) return
+    try {
+      await navigator.clipboard?.writeText(value)
+      setCopiedId(key)
+      setTimeout(() => setCopiedId((cur) => (cur === key ? '' : cur)), 1800)
+    } catch {
+      // Clipboard API may be unavailable in non-HTTPS or test environments.
+    }
+  }
 
   const filteredPayments = useMemo(() => {
     const q = (searchTerm ?? '').trim().toLowerCase()
@@ -43,8 +60,9 @@ export default function PaymentListTable({
       }
       if (!q) return true
 
+      const cachedReceipt = receiptsByPaymentId[p.id]
       const pNo = (p.paymentNo ?? '').toLowerCase()
-      const rNo = (p.receiptNo ?? '').toLowerCase()
+      const rNo = (p.receiptNo ?? cachedReceipt?.receiptNo ?? cachedReceipt?.snapshot?.receiptNo ?? '').toLowerCase()
       const ref = (p.externalRef ?? '').toLowerCase()
       const rec = (p.recordedBy ?? '').toLowerCase()
 
@@ -63,7 +81,7 @@ export default function PaymentListTable({
         apt.includes(q)
       )
     })
-  }, [payments, channelFilter, statusFilter, searchTerm, householdMap, apartmentMap])
+  }, [payments, channelFilter, statusFilter, searchTerm, householdMap, apartmentMap, receiptsByPaymentId])
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages - 1)
@@ -107,7 +125,7 @@ export default function PaymentListTable({
             {PAYMENT_CHANNEL_LABELS.BANK_TRANSFER}
           </span>
           {externalRef && (
-            <span className="font-mono text-[11px] text-slate-500" title={`Mã GD: ${externalRef}`}>
+            <span className="block max-w-[155px] truncate font-mono text-[11px] text-slate-500" title={`Mã GD: ${externalRef}`}>
               Mã: {externalRef}
             </span>
           )}
@@ -121,7 +139,7 @@ export default function PaymentListTable({
             {PAYMENT_CHANNEL_LABELS.QR}
           </span>
           {externalRef && (
-            <span className="font-mono text-[11px] text-slate-500" title={`Mã GD: ${externalRef}`}>
+            <span className="block max-w-[155px] truncate font-mono text-[11px] text-slate-500" title={`Mã GD: ${externalRef}`}>
               Mã: {externalRef}
             </span>
           )}
@@ -140,7 +158,7 @@ export default function PaymentListTable({
 
   return (
     <section className="table-card" aria-labelledby="payments-table-heading">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-0 border-b border-solid border-slate-200 px-6 py-4">
+      <div className="flex flex-col gap-3 border-0 border-b border-solid border-slate-200 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h3 id="payments-table-heading" className="text-base font-bold text-slate-900">
             Sổ nhật ký thu tiền
@@ -150,10 +168,10 @@ export default function PaymentListTable({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             type="search"
-            className="form-control min-h-10 text-sm"
+            className="form-control min-h-10 w-full text-sm sm:w-64 lg:w-72"
             placeholder="Tìm mã phiếu, biên lai, phòng, hộ…"
             value={searchTerm}
             onChange={(e) => {
@@ -164,7 +182,7 @@ export default function PaymentListTable({
           />
 
           <select
-            className="form-control min-h-10 text-sm"
+            className="form-control min-h-10 w-full text-sm sm:w-44"
             value={channelFilter}
             onChange={(e) => {
               setChannelFilter(e.target.value)
@@ -179,7 +197,7 @@ export default function PaymentListTable({
           </select>
 
           <select
-            className="form-control min-h-10 text-sm"
+            className="form-control min-h-10 w-full text-sm sm:w-44"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value)
@@ -195,7 +213,7 @@ export default function PaymentListTable({
       </div>
 
       <div tabIndex={0} role="region" aria-labelledby="payments-table-heading" className="table-wrapper">
-        <table className="modern-table">
+        <table className="modern-table payment-ledger-table">
           <thead>
             <tr>
               <th scope="col">Số phiếu / Biên lai</th>
@@ -258,6 +276,7 @@ export default function PaymentListTable({
                   <PaymentRowGroup
                     key={p.id}
                     payment={p}
+                    cachedReceipt={receiptsByPaymentId[p.id]}
                     aptLabel={aptLabel}
                     hhLabel={hhLabel}
                     isExpanded={isExpanded}
@@ -265,6 +284,9 @@ export default function PaymentListTable({
                     statusBadge={getStatusBadge(p.status)}
                     channelBadge={getChannelBadge(p.channel, p.externalRef)}
                     allocations={allocations}
+                    copiedId={copiedId}
+                    onCopyCode={copyCode}
+                    isDownloading={downloadingPaymentId === p.id}
                     onViewReceipt={onViewReceipt}
                     onDownloadPdf={onDownloadPdf}
                     onVoidPayment={onVoidPayment}
@@ -291,6 +313,7 @@ export default function PaymentListTable({
 
 function PaymentRowGroup({
   payment,
+  cachedReceipt,
   aptLabel,
   hhLabel,
   isExpanded,
@@ -298,12 +321,18 @@ function PaymentRowGroup({
   statusBadge,
   channelBadge,
   allocations,
+  copiedId,
+  onCopyCode,
+  isDownloading,
   onViewReceipt,
   onDownloadPdf,
   onVoidPayment,
   canVoid,
 }) {
   const isVoided = payment.status === 'VOIDED'
+  const receiptNo = payment.receiptNo || cachedReceipt?.receiptNo || cachedReceipt?.snapshot?.receiptNo || ''
+  const recordedByLabel = payment.recordedBy || (payment.channel === 'QR' ? 'Hệ thống (VietQR)' : '—')
+  const copyKey = `pay-${payment.id}`
 
   return (
     <>
@@ -312,15 +341,39 @@ function PaymentRowGroup({
         onClick={onToggle}
       >
         <td data-label="Số phiếu / Biên lai">
-          <div className="flex flex-col">
-            <span className="font-mono font-bold text-slate-900">{payment.paymentNo}</span>
-            <span className="font-mono text-xs text-slate-500">BL: {payment.receiptNo || '—'}</span>
+          <div className="min-w-0 max-w-[205px] space-y-0.5 text-right sm:text-left">
+            <div className="flex items-center justify-end gap-1 sm:justify-start min-w-0">
+              <span className="block truncate font-mono text-xs font-bold text-slate-900" title={payment.paymentNo}>
+                {payment.paymentNo}
+              </span>
+              {payment.paymentNo && (
+                <button
+                  type="button"
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded border-0 bg-transparent p-0 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  onClick={(e) => onCopyCode(e, copyKey, payment.paymentNo)}
+                  title="Sao chép số phiếu"
+                  aria-label={`Sao chép số phiếu ${payment.paymentNo}`}
+                >
+                  {copiedId === copyKey ? (
+                    <CheckCircleIcon size={12} className="text-emerald-600" />
+                  ) : (
+                    <CopyIcon size={12} />
+                  )}
+                </button>
+              )}
+            </div>
+            <span
+              className="block truncate font-mono text-[11px] text-slate-500"
+              title={receiptNo || undefined}
+            >
+              BL: {receiptNo || '—'}
+            </span>
           </div>
         </td>
         <td data-label="Căn hộ / Hộ nộp">
-          <div className="flex flex-col">
-            <span className="font-semibold text-slate-800">{aptLabel}</span>
-            <span className="text-xs text-slate-500">{hhLabel}</span>
+          <div className="flex min-w-0 max-w-[190px] flex-col text-right sm:text-left">
+            <span className="truncate font-semibold text-slate-800" title={aptLabel}>{aptLabel}</span>
+            <span className="truncate text-xs text-slate-500" title={hhLabel}>{hhLabel}</span>
           </div>
         </td>
         <td data-label="Hình thức">
@@ -330,9 +383,11 @@ function PaymentRowGroup({
           {formatDateTime(payment.paidAt)}
         </td>
         <td data-label="Người thu" className="text-slate-700 text-xs font-medium">
-          {payment.recordedBy || (payment.channel === 'QR' ? 'Hệ thống (VietQR)' : '—')}
+          <span className="block max-w-[130px] truncate" title={recordedByLabel}>
+            {recordedByLabel}
+          </span>
         </td>
-        <td data-label="Số tiền" className="text-right! font-bold text-slate-900 whitespace-nowrap">
+        <td data-label="Số tiền" className="text-right! font-bold text-slate-900 whitespace-nowrap tabular-nums">
           <span className={isVoided ? 'line-through text-slate-400' : 'text-emerald-700'}>
             {formatMoney(toCents(payment.amount))}
           </span>
@@ -355,16 +410,17 @@ function PaymentRowGroup({
               </button>
             )}
 
-            {onDownloadPdf && payment.receiptId && (
+            {onDownloadPdf && (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm inline-flex items-center gap-1 px-2 py-1 text-xs"
-                onClick={() => onDownloadPdf(payment.receiptId, payment.receiptNo)}
+                onClick={() => onDownloadPdf(payment)}
+                disabled={isDownloading}
                 title="Tải PDF biên lai chính thức"
-                aria-label={`Tải PDF biên lai ${payment.receiptNo}`}
+                aria-label={`Tải PDF biên lai ${receiptNo || payment.paymentNo}`}
               >
                 <DownloadIcon size={14} />
-                <span>PDF</span>
+                <span>{isDownloading ? 'Đang tải…' : 'PDF'}</span>
               </button>
             )}
 
@@ -441,7 +497,11 @@ function PaymentRowGroup({
                           <tr key={alloc.id ?? idx} className="hover:bg-slate-50">
                             <td className="px-3 py-2 font-mono text-slate-500">{idx + 1}</td>
                             <td className="px-3 py-2 font-medium text-slate-800">{targetLabel}</td>
-                            <td className="px-3 py-2 font-mono text-slate-500">{targetId}</td>
+                            <td className="px-3 py-2 font-mono text-slate-500">
+                              <span className="block max-w-[220px] truncate" title={targetId}>
+                                {targetId}
+                              </span>
+                            </td>
                             <td className="px-3 py-2 text-right font-semibold text-slate-900 whitespace-nowrap">
                               {formatMoney(toCents(alloc.amount))}
                             </td>

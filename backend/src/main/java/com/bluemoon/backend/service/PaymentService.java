@@ -6,6 +6,7 @@ import com.bluemoon.backend.security.Actor;
 
 import java.math.*;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 import org.springframework.stereotype.Service;
@@ -73,11 +74,11 @@ public class PaymentService {
             snapshotAllocations.add(map("invoiceLineId", allocation.get("invoiceLineId"), "contributionId", allocation.get("contributionId"), "description", description, "amount", allocation.get("amount")));
         }
         rule(sum.compareTo(decimal(b.get("amount"))) == 0, "Tổng phân bổ phải bằng số tiền thu.");
-        var payment = db.insert("Payment", map("householdId", b.get("householdId"), "intentId", null, "recordedBy", actor.id(), "paymentNo", "PAY" + UUID.randomUUID(), "channel", b.get("channel"), "amount", b.get("amount"), "paidAt", paidAt.toInstant().toString(), "status", "POSTED", "externalRef", b.get("externalRef"), "idempotencyKey", key));
+        var payment = db.insert("Payment", map("householdId", b.get("householdId"), "intentId", null, "recordedBy", actor.id(), "paymentNo", generateDocumentNo("PAY"), "channel", b.get("channel"), "amount", b.get("amount"), "paidAt", paidAt.toInstant().toString(), "status", "POSTED", "externalRef", b.get("externalRef"), "idempotencyKey", key));
         for (var allocation : allocations)
             db.insert("PaymentAllocation", map("paymentId", payment.get("id"), "invoiceLineId", allocation.get("invoiceLineId"), "contributionId", allocation.get("contributionId"), "amount", allocation.get("amount")));
         for (String invoice : invoices) refreshInvoice(invoice, actor);
-        String receiptNo = "REC" + UUID.randomUUID(), issuedAt = Instant.now().toString(), payer = text(household, "code");
+        String receiptNo = generateDocumentNo("REC"), issuedAt = Instant.now().toString(), payer = text(household, "code");
         var day = paidAt.atZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
         for (var member : db.where("HouseholdMember", "householdId", household.get("id")))
             if (active(member, day) && Boolean.TRUE.equals(member.get("isHead")))
@@ -124,6 +125,14 @@ public class PaymentService {
         BigDecimal paid = decimal(invoice.get("paidAmount")), total = decimal(invoice.get("totalAmount"));
         String status = paid.signum() == 0 ? "ISSUED" : paid.compareTo(total) == 0 ? "PAID" : "PARTIALLY_PAID";
         db.update("Invoice", id, map("status", status, "version", BillingService.next(invoice)));
+    }
+
+    private static final DateTimeFormatter DOC_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+
+    public static String generateDocumentNo(String prefix) {
+        String datePart = DOC_DATE.format(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        String hex = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
+        return prefix + "-" + datePart + "-" + hex;
     }
 
     private void wholeDong(BigDecimal value) {

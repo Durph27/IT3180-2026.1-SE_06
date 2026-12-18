@@ -556,7 +556,11 @@ function ReportsContent({
                     const apt = lookups.apartmentMap[p.householdId]
                     return (
                       <tr key={p.id}>
-                        <td className="font-mono text-xs font-bold">{p.paymentNo}</td>
+                        <td className="font-mono text-xs font-bold">
+                          <span className="block max-w-[200px] truncate" title={p.paymentNo}>
+                            {p.paymentNo}
+                          </span>
+                        </td>
                         <td>{apt ? `Phòng ${apt.code}` : '—'} · {hh?.code || p.householdId.slice(0, 8)}</td>
                         <td>
                           <StatusBadge tone={p.channel === 'QR' ? 'info' : p.channel === 'CASH' ? 'success' : 'neutral'}>
