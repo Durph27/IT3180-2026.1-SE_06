@@ -116,7 +116,6 @@ export default function ImportBillsPanel({ provider, providers = [], period, sub
       <div className="grid gap-4 px-6 pb-5">
         <p className="m-0 text-sm text-slate-600">
           File CSV gồm ba cột <code>ma_khach_hang</code>, <code>so_hoa_don</code>, <code>so_tien</code>, tối đa {MAX_IMPORT_ROWS} dòng.
-          Mã khách hàng phải được gắn với căn hộ ở thẻ “Mã khách hàng”. Hệ thống kiểm tra từng dòng trước khi nhập; file có dòng lỗi sẽ không được nhập dòng nào.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor={inputId} className={`btn btn-primary min-h-11 mb-0! ${disabled || saving ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}>
@@ -154,7 +153,7 @@ export default function ImportBillsPanel({ provider, providers = [], period, sub
             {error && <p className="alert alert-error m-0" role="alert"><span>{error}</span></p>}
             {summary.errors > 0 && !error && (
               <p className="m-0 rounded-xl border border-solid border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900" role="status">
-                <span>Sửa {summary.errors} dòng lỗi trong file rồi chọn lại file. Chưa hóa đơn nào được nhập.</span>
+                <span>Sửa {summary.errors} dòng lỗi rồi chọn lại file.</span>
               </p>
             )}
 

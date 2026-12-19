@@ -40,7 +40,8 @@ public class BillingService {
                 var rate = db.get("FeeRate", id);
                 // A used price can still be ended, as long as every period that billed it was
                 // snapshotted before the new end date; those bills keep their price either way.
-                var usedBy = db.where("InvoiceLine", "rateId", id);
+                // Draft bills do not count: generating again reprices them.
+                var usedBy = billedLines(id);
                 if (!usedBy.isEmpty() && b.get("effectiveTo") != null) {
                     LocalDate end = LocalDate.parse(String.valueOf(b.get("effectiveTo")));
                     for (var line : usedBy) {
@@ -184,7 +185,7 @@ public class BillingService {
                 .findFirst().orElse(null);
         if (open == null || from.isBefore(date(open, "effectiveFrom"))) return null;
         String openId = text(open, "id");
-        var usedBy = db.where("InvoiceLine", "rateId", openId);
+        var usedBy = billedLines(openId);
         if (from.equals(date(open, "effectiveFrom"))) {
             rule(usedBy.isEmpty(), "Giá áp dụng từ ngày này đã được dùng để lập phiếu thu; hãy chọn ngày áp dụng muộn hơn.");
             var merged = new LinkedHashMap<>(open);
@@ -201,6 +202,44 @@ public class BillingService {
         }
         db.update("FeeRate", openId, map("effectiveTo", from.toString()));
         return null;
+    }
+
+    /** Lines priced from this rate on bills that are no longer drafts; a draft is repriced on the next generation. */
+    private List<Map<String, Object>> billedLines(String rateId) {
+        return db.where("InvoiceLine", "rateId", rateId).stream()
+                .filter(line -> !"DRAFT".equals(db.get("Invoice", line.get("invoiceId")).get("status")))
+                .toList();
+    }
+
+    /**
+     * Brings the price-list lines of a draft invoice in line with the price list at the snapshot date:
+     * a paused fee or a price that no longer applies drops the line, a changed price updates it.
+     * Maintenance lines carry no rate and keep their amounts. Returns whether anything changed.
+     */
+    private boolean repriceDraftLines(Map<String, Object> invoice, LocalDate at) {
+        if (!"DRAFT".equals(invoice.get("status"))) return false;
+        boolean changed = false;
+        for (var line : db.where("InvoiceLine", "invoiceId", invoice.get("id"))) {
+            if (line.get("rateId") == null || !db.where("MaintenanceAllocation", "invoiceLineId", line.get("id")).isEmpty()) continue;
+            var fee = db.get("FeeType", line.get("feeTypeId"));
+            var rate = db.get("FeeRate", line.get("rateId"));
+            var current = fee != null && Boolean.TRUE.equals(fee.get("active")) && rate != null
+                    ? activeRate(text(fee, "id"), (String) rate.get("vehicleType"), at)
+                    : null;
+            if (current == null) {
+                db.delete("InvoiceLine", line.get("id"));
+                changed = true;
+                continue;
+            }
+            BigDecimal price = decimal(current.get("unitPrice"));
+            if (Objects.equals(current.get("id"), line.get("rateId")) && price.compareTo(decimal(line.get("unitPrice"))) == 0) continue;
+            db.update("InvoiceLine", line.get("id"), map(
+                    "rateId", current.get("id"),
+                    "unitPrice", money(price),
+                    "amount", amount(decimal(line.get("quantity")), price)));
+            changed = true;
+        }
+        return changed;
     }
 
     /** Drops the lines priced from fee rates so the next generation recomputes them at the new snapshot date. */
@@ -330,6 +369,8 @@ public class BillingService {
             // A vehicle that stopped parking (or moved off this primary occupancy) since the last run
             // must not keep its price-list parking line on a draft bill.
             boolean removedStale = existing.isPresent() && dropStaleVehicleLines(existing.get(), hId, isPrimaryOccupancy, at);
+            // Prices edited after the last run (in the price list step) reach the draft here.
+            if (existing.isPresent() && repriceDraftLines(existing.get(), at)) removedStale = true;
             var existingLines = existing.isPresent()
                     ? db.where("InvoiceLine", "invoiceId", existing.get().get("id"))
                     : List.<Map<String, Object>>of();

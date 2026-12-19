@@ -14,12 +14,11 @@ import {
 } from '../../api/maintenance'
 import { getUsersApi } from '../../api/users'
 import { apiErrorMessage } from '../../api/errors'
-import { formatMoney, monthLabel, periodMonth, toCents } from '../../utils/billingUtils'
+import { formatMoney, toCents } from '../../utils/billingUtils'
 import { buildFundReconciliationReport } from '../../utils/maintenanceUtils'
 import { ROUTES } from '../../routes'
 import MaintenanceFundCreateModal from '../MaintenanceFundCreateModal'
 import MaintenanceExpenseRecordModal from '../MaintenanceExpenseRecordModal'
-import CollectMaintenanceModal from './CollectMaintenanceModal'
 import ExpenseList from './ExpenseList'
 import FundSummary from './FundSummary'
 import ReconciliationDialog from './ReconciliationDialog'
@@ -48,7 +47,7 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
   const canReadHouseholds = hasPermission('household.read')
   const canReadBuildings = hasPermission('building.read')
   const canReadUsers = hasPermission('user.read')
-  // Collecting creates the month's draft period and the maintenance fee type when missing.
+  // Rounds are added to a month's bills in step 3 of "Thu phí"; this page only links there.
   const canCollect = canWriteRounds && hasPermission('billing-period.write') && hasPermission('fee-type.write')
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -76,8 +75,8 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
     expenses: [],
   })
 
-  const [modal, setModal] = useState('') // 'fund' | 'collect' | 'expense'
-  const [success, setSuccess] = useState(null) // { message, toBilling }
+  const [modal, setModal] = useState('') // 'fund' | 'expense'
+  const [success, setSuccess] = useState(null) // { message }
   const [dismissedError, setDismissedError] = useState(false)
 
   const refreshAll = useCallback(() => {
@@ -225,10 +224,10 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
       {fund && (canCollect || canRecordExpense) && (
         <div className="flex flex-wrap items-center justify-end gap-2">
             {canCollect && (
-              <button type="button" className="btn btn-primary" onClick={() => setModal('collect')} disabled={loadingOverview}>
+              <Link to={ROUTES.billing} className="btn btn-primary no-underline" title="Thu bảo trì ở bước 3 của trang Thu phí">
                 <PlusIcon size={16} />
                 <span>Thu bảo trì</span>
-              </button>
+              </Link>
             )}
             {canRecordExpense && (
               <button type="button" className="btn btn-secondary" onClick={() => setModal('expense')} disabled={loadingDetail}>
@@ -245,7 +244,6 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
           <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
             <span>
               {success.message}
-              {success.toBilling && <>{' '}<Link to={ROUTES.billing} className="font-semibold underline">Gửi phiếu báo phí</Link></>}
             </span>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setSuccess(null)}>Đóng</button>
           </div>
@@ -315,7 +313,7 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
             <RoundList
               rounds={report.roundRows}
               onShowApartments={setRoundForApartments}
-              emptyAction={canCollect && <button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('collect')}>Thu bảo trì</button>}
+              emptyAction={canCollect && <Link to={ROUTES.billing} className="btn btn-primary btn-sm no-underline">Thu bảo trì ở trang Thu phí</Link>}
             />
           ) : (
             <ExpenseList
@@ -346,25 +344,6 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
             setSuccess({ message: `Đã tạo quỹ "${created?.name ?? ''}".` })
             refreshAll()
             if (created?.id) setSearchParams({ tab: 'bao-tri', quy: created.id })
-          }}
-        />
-      )}
-
-      {modal === 'collect' && fund && (
-        <CollectMaintenanceModal
-          fund={fund}
-          periods={overview.periods}
-          feeTypes={overview.feeTypes}
-          occupancies={overview.occupancies}
-          apartments={overview.apartments}
-          households={overview.households}
-          buildings={overview.buildings}
-          onClose={() => setModal('')}
-          onCollected={(created, period) => {
-            setModal('')
-            const month = periodMonth(period)
-            setSuccess({ message: `Đã cộng "${created?.description ?? ''}" vào phiếu báo phí tháng ${monthLabel(month)} cho ${created?.allocations?.length ?? 0} căn.`, toBilling: true })
-            refreshAll()
           }}
         />
       )}

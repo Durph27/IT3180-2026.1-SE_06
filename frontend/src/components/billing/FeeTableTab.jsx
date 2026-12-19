@@ -1,7 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { getFeeCatalogApi } from '../../api/fees'
-import { ROUTES } from '../../routes'
 import { apiErrorMessage } from '../../api/errors'
 import { useAuth } from '../../hooks/useAuth'
 import { todayInVietnam } from '../../residents/validation.js'
@@ -18,9 +16,9 @@ const vehicleLabel = (value) => VEHICLE_TYPE_OPTIONS.find((option) => option.val
 function CurrentPrice({ fee, rates, today }) {
   const unit = BASIS_SIMPLE[fee.basis]?.unit ?? 'đ'
   if (fee.basis === 'ACTUAL') return <span className="text-slate-500">Theo hóa đơn thực tế</span>
-  if (isMaintenanceFeeType(fee, rates)) return <span className="text-slate-500">Thu theo đợt bảo trì (Phí phát sinh)</span>
+  if (isMaintenanceFeeType(fee, rates)) return <span className="text-slate-500">Thu ở bước 3</span>
   const active = rates.filter((rate) => rateActiveAt(rate, today))
-  if (active.length === 0) return <span className="font-semibold text-amber-700">Chưa có giá: chưa được tính vào phiếu báo phí</span>
+  if (active.length === 0) return <span className="font-semibold text-amber-700">Chưa có giá</span>
   if (fee.basis === 'PER_VEHICLE') {
     // Vehicles of a type without a price are left off the bill, not reported as an error.
     const missing = unpricedVehicleTypes(rates, today)
@@ -29,7 +27,7 @@ function CurrentPrice({ fee, rates, today }) {
         {active.map((rate) => <span key={rate.id} className="whitespace-nowrap">{vehicleLabel(rate.vehicleType)} <strong>{formatPrice(rate.unitPrice)}</strong></span>)}
         {missing.length > 0 && (
           <span className="w-full text-xs text-amber-800">
-            Chưa có giá cho: {missing.map((option) => option.label).join(', ')}. Xe loại này sẽ không được tính phí.
+            Chưa có giá cho: {missing.map((option) => option.label).join(', ')}
           </span>
         )}
       </span>
@@ -56,11 +54,16 @@ function PriceHistory({ fee, rates }) {
   )
 }
 
-/** The price list: every fee with the price that applies today; history stays one click away. */
-export default function FeeTableTab() {
+/**
+ * The price list: every fee with the price that applies on `at` (today by default; the snapshot
+ * date in step 2 of "Thu phí"); history stays one click away. `readOnly` hides editing for a
+ * period that was already sent. `onChanged` runs after every save.
+ */
+export default function FeeTableTab({ at, readOnly = false, onChanged }) {
   const { hasPermission } = useAuth()
-  const canWrite = hasPermission('fee-type.write') && hasPermission('fee-rate.write')
-  const today = todayInVietnam()
+  const canWrite = !readOnly && hasPermission('fee-type.write') && hasPermission('fee-rate.write')
+  const today = at ?? todayInVietnam()
+  const atLabel = at ? `tại ngày chốt ${formatDay(at)}` : 'đang áp dụng'
   const [catalog, setCatalog] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -69,7 +72,10 @@ export default function FeeTableTab() {
   const [editing, setEditing] = useState(null) // { fee } for edit, {} for create
   const [success, setSuccess] = useState('')
 
-  const reload = useCallback(() => setRevision((value) => value + 1), [])
+  const reload = useCallback(() => {
+    setRevision((value) => value + 1)
+    onChanged?.()
+  }, [onChanged])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -110,7 +116,7 @@ export default function FeeTableTab() {
             <span className="block text-xs font-normal text-slate-500">{open ? 'Ẩn lịch sử giá' : 'Xem lịch sử giá'}</span>
           </th>
           <td data-label="Cách tính">{BASIS_SIMPLE[fee.basis]?.label ?? fee.basis}</td>
-          <td data-label="Giá đang áp dụng"><CurrentPrice fee={fee} rates={ratesOf(fee)} today={today} /></td>
+          <td data-label={`Giá ${atLabel}`}><CurrentPrice fee={fee} rates={ratesOf(fee)} today={today} /></td>
           <td data-label="Thao tác" className="text-right!">
             {!fee.active && <span className="mr-2"><StatusBadge tone="warning">Tạm dừng</StatusBadge></span>}
             {canWrite && fee.basis !== 'ACTUAL' && !isMaintenanceFeeType(fee, ratesOf(fee)) && (
@@ -163,20 +169,15 @@ export default function FeeTableTab() {
         )}
       </div>
 
-      <p className="m-0 text-sm text-slate-600">
-        Bảng phí dùng cho các khoản thu hằng tháng. Bảo trì và đóng góp tự nguyện thu theo đợt ở trang{' '}
-        <Link to={ROUTES.adhocFees} className="font-semibold text-(--primary) underline">Phí phát sinh</Link>.
-      </p>
-
       <div className="table-card">
         <div tabIndex={0} role="region" aria-labelledby="fee-price-caption" className="table-wrapper">
           <table className="modern-table">
-            <caption id="fee-price-caption" className="sr-only">Bảng phí và giá đang áp dụng</caption>
+            <caption id="fee-price-caption" className="sr-only">Bảng phí và giá {atLabel}</caption>
             <thead>
               <tr>
                 <th scope="col">Tên phí</th>
                 <th scope="col">Cách tính</th>
-                <th scope="col">Giá đang áp dụng</th>
+                <th scope="col">Giá {atLabel}</th>
                 <th scope="col" className="text-right!"><span className="sr-only">Thao tác</span></th>
               </tr>
             </thead>
@@ -216,6 +217,7 @@ export default function FeeTableTab() {
           feeType={editing.fee ?? null}
           rates={editing.fee ? ratesOf(editing.fee) : []}
           existingCodes={(catalog?.feeTypes ?? []).map((fee) => fee.code)}
+          at={at}
           onClose={() => setEditing(null)}
           onChanged={reload}
           onSaved={(message) => {

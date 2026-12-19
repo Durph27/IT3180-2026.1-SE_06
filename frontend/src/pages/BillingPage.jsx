@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import {
   getBillingPeriodsApi,
   getContributionCampaignsApi,
@@ -20,13 +20,12 @@ import PageHeader from '../components/PageHeader'
 import FilterBar from '../components/FilterBar'
 import StatCard from '../components/StatCard'
 import { BuildingIcon, QrCodeIcon, ReceiptIcon } from '../components/Icons'
-import StaffPeriodsTab from '../components/billing/StaffPeriodsTab'
+import FeeWorkflow from '../components/feeWorkflow/FeeWorkflow'
 import OutstandingPeriods from '../components/OutstandingPeriods'
 import ResidentContributions from '../components/contributions/ResidentContributions'
 import VietQrPaymentModal from '../components/VietQrPaymentModal'
 import { classifyFeeItems, collectDueAlerts, defaultPeriod, FEE_CATEGORY, formatMoney, periodMonthLabel, STAFF_ROLES, summarizeOutstandingPeriods, summarizeTotals, toCents } from '../utils/billingUtils'
 import { canAccess } from '../auth/rbac'
-import { ROUTES } from '../routes'
 
 export default function BillingPage({ onBack }) {
   const { householdIds, hasRole } = useAuth()
@@ -44,20 +43,15 @@ export default function BillingPage({ onBack }) {
   )
 }
 
-// Staff send this month's bills here; the price list is its own page ("Phí định kỳ").
+// Staff prepare and send each month here: period, price list, extra charges, bills.
 function StaffBilling({ onBack }) {
   const auth = useAuth()
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
   if (auth.isLoading) return null
-  // Old links to the price-list tab land on the page that replaced it.
-  if (searchParams.get('tab') === 'bang-phi') return <Navigate to={ROUTES.fixedFees} replace />
   if (!canAccess(auth, 'invoice.read') || !canAccess(auth, 'billing-period.read')) return <ForbiddenView onBack={onBack} />
-  const canOpenFees = canAccess(auth, 'fee-type.read') && canAccess(auth, 'fee-rate.read')
   return (
     <div className="user-management-container">
-      <PageHeader title="Đợt thu" description="Lập và gửi phiếu báo phí hằng tháng, theo dõi thu tiền và khóa sổ từng tháng." />
-      <StaffPeriodsTab onOpenFees={canOpenFees ? () => navigate(ROUTES.fixedFees) : undefined} />
+      <PageHeader title="Thu phí" />
+      <FeeWorkflow />
     </div>
   )
 }

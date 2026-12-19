@@ -12,7 +12,10 @@ const ADHOC_TABS = Object.freeze([
   { id: 'tu-nguyen', label: 'Tự nguyện', allowed: (auth) => canAccess(auth, 'campaign.read') },
 ])
 
-/** Money collected per round rather than every month: maintenance rounds and voluntary campaigns. */
+/**
+ * Maintenance funds (balance, expenses, rounds) and voluntary campaigns. Adding a maintenance
+ * round to a month's bills happens in step 3 of "Thu phí".
+ */
 export default function AdhocFeesPage({ onBack }) {
   const auth = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -24,9 +27,9 @@ export default function AdhocFeesPage({ onBack }) {
 
   return (
     <div className="user-management-container">
-      <PageHeader title="Phí phát sinh" description="Các khoản thu theo đợt: bảo trì (cộng vào phiếu báo phí) và đóng góp tự nguyện." />
+      <PageHeader title="Quỹ &amp; đóng góp" description="Quỹ bảo trì (số dư, khoản chi, các đợt đã thu) và các cuộc vận động đóng góp tự nguyện." />
       {tabs.length > 1 && (
-        <div className="filter-buttons-group w-fit max-w-full flex-wrap" role="tablist" aria-label="Phí phát sinh">
+        <div className="filter-buttons-group w-fit max-w-full flex-wrap" role="tablist" aria-label="Quỹ và đóng góp">
           {tabs.map((tab) => (
             <button
               key={tab.id}

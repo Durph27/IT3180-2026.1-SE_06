@@ -75,7 +75,6 @@ export default function HomePage() {
   const canViewOccupancies = hasPermission('occupancy.read', scope)
   const canViewChanges = hasPermission('residence-change.read', scope)
   const canApproveChanges = buildingWide && hasPermission('residence-change.approve')
-  const canViewFees = buildingWide && (hasPermission('fee-type.read') || hasPermission('fee-rate.read'))
   const canViewBilling = hasPermission('invoice.read', scope) && hasPermission('billing-period.read', scope)
   const canGenerateInvoices = buildingWide && hasPermission('invoice.generate')
   const canViewPayments = hasPermission('payment.read', scope)
@@ -308,11 +307,11 @@ export default function HomePage() {
       links.push({
         key: 'billing',
         to: ROUTES.billing,
-        title: ownHousehold ? 'Khoản thu của hộ' : 'Đợt thu',
+        title: ownHousehold ? 'Khoản thu của hộ' : 'Thu phí',
         description: ownHousehold
           ? 'Xem phiếu báo phí và công nợ từng tháng.'
           : canGenerateInvoices
-            ? 'Lập và gửi phiếu báo phí hằng tháng, theo dõi thu tiền.'
+            ? 'Lập đợt thu theo 4 bước: đợt thu, phí định kỳ, khoản phát sinh, phiếu báo phí.'
             : 'Theo dõi phiếu báo phí từng tháng.',
       })
     }
@@ -338,23 +337,13 @@ export default function HomePage() {
           : 'Theo dõi tổng thu, nợ đọng và đóng góp tự nguyện.',
       })
     }
-    if (canViewFees) {
-      links.push({
-        key: 'fees',
-        to: ROUTES.fixedFees,
-        title: 'Phí định kỳ',
-        description: hasPermission('fee-type.write') || hasPermission('fee-rate.write')
-          ? 'Thêm khoản phí và đổi giá.'
-          : 'Xem các khoản phí và giá đang áp dụng.',
-      })
-    }
     if (canViewMaintenance) {
       links.push({
         key: 'maintenanceFunds',
         to: ROUTES.adhocFees,
-        title: 'Phí phát sinh',
+        title: 'Quỹ & đóng góp',
         description: hasPermission('maintenance-fund.write')
-          ? 'Thu bảo trì theo đợt, đóng góp tự nguyện và đối chiếu quỹ.'
+          ? 'Quỹ bảo trì, khoản chi, đóng góp tự nguyện và đối chiếu quỹ.'
           : 'Theo dõi quỹ bảo trì và các đợt đóng góp tự nguyện.',
       })
     }
@@ -391,7 +380,6 @@ export default function HomePage() {
     canGenerateInvoices,
     canViewPayments,
     canRecordPayment,
-    canViewFees,
     canViewMaintenance,
     canManageUsers,
     hasPermission,

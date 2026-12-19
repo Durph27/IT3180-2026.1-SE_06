@@ -610,6 +610,7 @@ class FeeCalculationTests {
         var period = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(),
                 "snapshotDate", today().toString(), "dueDate", today().plusDays(7).toString()));
         assertThat(call("POST", "/billing-periods/" + id(period) + "/generate-invoices", null, admin, unique()).status()).isEqualTo(200);
+        assertThat(call("POST", "/billing-periods/" + id(period) + "/issue", null, admin, unique()).status()).isEqualTo(200);
 
         var tooEarly = call("POST", "/fee-types/" + id(fee) + "/rates", map("unitPrice", "8000.00", "effectiveFrom", today().toString()), admin, null);
         assertThat(tooEarly.status()).isEqualTo(422);
@@ -659,6 +660,7 @@ class FeeCalculationTests {
         var period = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(),
                 "snapshotDate", today().toString(), "dueDate", today().plusDays(7).toString()));
         assertThat(call("POST", "/billing-periods/" + id(period) + "/generate-invoices", null, admin, unique()).status()).isEqualTo(200);
+        assertThat(call("POST", "/billing-periods/" + id(period) + "/issue", null, admin, unique()).status()).isEqualTo(200);
 
         var tooEarly = call("PATCH", "/fee-rates/" + id(rate), map("effectiveTo", today().toString()), admin, null);
         assertThat(tooEarly.status()).isEqualTo(422);
@@ -684,5 +686,41 @@ class FeeCalculationTests {
         assertThat(moved.status()).isEqualTo(422);
         var due = call("PATCH", "/billing-periods/" + id(period), map("dueDate", today().plusDays(9).toString()), admin, null);
         assertThat(due.status()).as(due.body().toString()).isEqualTo(200);
+    }
+
+    @Test void testDraftBillsFollowPriceChangesWhenGeneratedAgain() throws Exception {
+        var building = create("/buildings", map("code", unique(), "name", "Tower D", "address", "Hà Nội"));
+        var apartment = create("/apartments", map("buildingId", id(building), "code", unique(), "floorNo", 1, "areaM2", "50.00"));
+        var household = create("/households", map("code", unique()));
+        create("/occupancies", map("householdId", id(household), "apartmentId", id(apartment), "validFrom", start()));
+        var area = create("/fee-types", map("code", "DRA_" + unique(), "name", "Phí quản lý", "basis", "PER_M2", "mandatory", true, "active", true));
+        var areaRate = create("/fee-types/" + id(area) + "/rates", map("unitPrice", "7000.00", "effectiveFrom", start()));
+        var flat = create("/fee-types", map("code", "DRF_" + unique(), "name", "Phí vệ sinh", "basis", "PER_APARTMENT", "mandatory", true, "active", true));
+        create("/fee-types/" + id(flat) + "/rates", map("unitPrice", "50000.00", "effectiveFrom", start()));
+        var period = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(),
+                "snapshotDate", today().toString(), "dueDate", today().plusDays(7).toString()));
+        assertThat(call("POST", "/billing-periods/" + id(period) + "/generate-invoices", null, admin, unique()).status()).isEqualTo(200);
+
+        // Draft bills do not lock the price list: a new price from the snapshot date and a paused fee are accepted.
+        var newPrice = call("POST", "/fee-types/" + id(area) + "/rates", map("unitPrice", "8000.00", "effectiveFrom", today().toString()), admin, null);
+        assertThat(newPrice.status()).as(newPrice.body().toString()).isEqualTo(201);
+        assertThat(call("PATCH", "/fee-types/" + id(flat), map("active", false), admin, null).status()).isEqualTo(200);
+        var corrected = call("PATCH", "/fee-rates/" + id(areaRate), map("effectiveTo", today().toString()), admin, null);
+        assertThat(corrected.status()).as(corrected.body().toString()).isEqualTo(200);
+
+        var regenerated = call("POST", "/billing-periods/" + id(period) + "/generate-invoices", null, admin, unique());
+        assertThat(regenerated.status()).isEqualTo(200);
+        var invoice = objects(regenerated.body().get("invoices")).getFirst();
+        var lines = objects(invoice.get("lines"));
+        assertThat(lines).hasSize(1);
+        assertThat(lines.getFirst().get("feeTypeId")).isEqualTo(id(area));
+        assertThat(lines.getFirst().get("unitPrice")).isEqualTo("8000.00");
+        assertThat(lines.getFirst().get("amount")).isEqualTo("400000.00");
+        assertThat(invoice.get("totalAmount")).isEqualTo("400000.00");
+
+        // Once sent, the price that billed the month is locked again.
+        assertThat(call("POST", "/billing-periods/" + id(period) + "/issue", null, admin, unique()).status()).isEqualTo(200);
+        var late = call("POST", "/fee-types/" + id(area) + "/rates", map("unitPrice", "9000.00", "effectiveFrom", today().toString()), admin, null);
+        assertThat(late.status()).isEqualTo(422);
     }
 }

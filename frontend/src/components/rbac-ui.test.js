@@ -85,13 +85,13 @@ for (const role of Object.keys(ROLE_PERMISSIONS)) {
     }
     if (role === 'MANAGER') {
       assert.match(dashboard, /Nhân khẩu &amp; Lưu trú/)
-      assert.match(dashboard, /Đợt thu/)
-      assert.match(dashboard, /Phí định kỳ/)
-      assert.match(dashboard, /Phí phát sinh/)
+      assert.match(dashboard, /Thu phí/)
+      assert.match(dashboard, /Quỹ &amp; đóng góp/)
       assert.match(navbar, /Nhân khẩu/)
-      assert.match(navbar, /Đợt thu/)
-      assert.match(navbar, /Phí định kỳ/)
-      assert.match(navbar, /Phí phát sinh/)
+      assert.match(navbar, /Thu phí/)
+      assert.match(navbar, /Quỹ &amp; đóng góp/)
+      // The price list and ad-hoc fees are steps of "Thu phí" now, not pages of their own.
+      for (const gone of ['Phí định kỳ', 'Phí phát sinh', 'Đợt thu']) assert.ok(!navbar.includes(gone), gone)
       for (const hidden of ['Lập kỳ thu', 'Ghi nhận thanh toán']) {
         assert.ok(!dashboard.includes(hidden), hidden)
       }
@@ -106,10 +106,10 @@ for (const role of Object.keys(ROLE_PERMISSIONS)) {
     }
     if (role === 'ACCOUNTANT') {
       assert.match(dashboard, /Sổ thu tiền/)
-      assert.match(dashboard, /Phí phát sinh/)
-      assert.match(navbar, /Đợt thu/)
-      assert.match(navbar, /Phí định kỳ/)
-      assert.match(navbar, /Phí phát sinh/)
+      assert.match(dashboard, /Quỹ &amp; đóng góp/)
+      assert.match(navbar, /Thu phí/)
+      assert.match(navbar, /Quỹ &amp; đóng góp/)
+      for (const gone of ['Phí định kỳ', 'Phí phát sinh']) assert.ok(!navbar.includes(gone), gone)
       for (const hidden of ['Nhân khẩu', 'Tạm trú', 'Quản lý tài khoản', 'Được duyệt', 'Được nộp đơn']) {
         assert.ok(!dashboard.includes(hidden), hidden)
         assert.ok(!navbar.includes(hidden), hidden)

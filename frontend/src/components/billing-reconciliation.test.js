@@ -154,10 +154,10 @@ test('BillingPage permissions: Resident and unauthorized roles cannot trigger ba
   assert.match(authorityHtml, /Bạn không có quyền truy cập/)
   assert.doesNotMatch(authorityHtml, /Tính phí toàn tòa nhà/)
 
-  // ACCOUNTANT gets the staff page; its single "Lập phiếu thu" button appears once data loads.
+  // ACCOUNTANT gets the "Thu phí" workflow; the period list appears once data loads.
   const accountantHtml = render(auth('ACCOUNTANT'), BillingPage, { onBack() {} })
-  assert.match(accountantHtml, /Đợt thu/)
-  assert.match(accountantHtml, /Đợt thu/)
+  assert.match(accountantHtml, /<h1 class="header-title">Thu phí<\/h1>/)
+  assert.match(accountantHtml, /Đang tải đợt thu/)
 })
 
 test('Batch generation execution timing under realistic conditions is under 2 seconds', async () => {
