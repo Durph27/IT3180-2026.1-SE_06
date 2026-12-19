@@ -124,7 +124,7 @@ public class ResourceViews {
     public Map<String, Object> list(String model, List<Map<String, Object>> source, Map<String, String> query, Actor actor) {
         var rows = new ArrayList<Map<String, Object>>();
         for (var raw : source) {
-            if (!visible(model, raw, actor)) continue;
+            if (!visible(model, raw, actor) || !matchesKeys(raw, query)) continue;
             var row = decorate(model, raw, actor);
             if (matches(model, row, query)) rows.add(row);
         }
@@ -156,6 +156,18 @@ public class ResourceViews {
         if (b == null) return 1;
         if (a instanceof Number && b instanceof Number) return decimal(a).compareTo(decimal(b));
         return a instanceof Comparable c ? c.compareTo(b) : a.toString().compareTo(b.toString());
+    }
+
+    /**
+     * Key filters (periodId, occupancyId…) never change in decorate, so they run first: listing one
+     * period's invoices no longer computes the totals of every invoice in the building.
+     */
+    private static boolean matchesKeys(Map<String, Object> raw, Map<String, String> query) {
+        for (var q : query.entrySet()) {
+            if (!q.getKey().endsWith("Id") || !raw.containsKey(q.getKey())) continue;
+            if (!q.getValue().equals(Objects.toString(raw.get(q.getKey()), null))) return false;
+        }
+        return true;
     }
 
     private boolean matches(String model, Map<String, Object> row, Map<String, String> query) {

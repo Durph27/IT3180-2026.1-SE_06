@@ -43,25 +43,25 @@ function auth(role, overrides = {}) {
   return value
 }
 
-const render = (value, component, props = {}, path = '/phi-phat-sinh') =>
+const render = (value, component, props = {}, path = '/quy-va-dong-gop') =>
   renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(AuthContext.Provider, { value }, h(component, props))))
 
-test('Navbar renders Phí phát sinh only for authorized staff roles', () => {
-  for (const role of ['ACCOUNTANT', 'MANAGER']) assert.match(render(auth(role), Navbar), /Phí phát sinh/)
+test('Navbar renders Quỹ & đóng góp only for authorized staff roles', () => {
+  for (const role of ['ACCOUNTANT', 'MANAGER']) assert.match(render(auth(role), Navbar), /href="\/quy-va-dong-gop"[^>]*>.*?Quỹ &amp; đóng góp/)
   for (const role of ['ADMIN', 'RESIDENT', 'AUTHORITY']) {
-    assert.doesNotMatch(render(auth(role), Navbar), /Phí phát sinh|Quỹ bảo trì/)
+    assert.doesNotMatch(render(auth(role), Navbar), /Quỹ &amp; đóng góp|Phí phát sinh|Quỹ bảo trì/)
   }
 })
 
-test('Phí phát sinh has a maintenance tab and a voluntary tab; only staff with access get in', () => {
+test('Quỹ & đóng góp has a maintenance tab and a voluntary tab; only staff with access get in', () => {
   for (const role of ['ACCOUNTANT', 'MANAGER']) {
     const html = render(auth(role), AdhocFeesPage, { onBack() {} })
-    assert.match(html, /<h1 class="header-title">Phí phát sinh<\/h1>/)
+    assert.match(html, /<h1 class="header-title">Quỹ &amp; đóng góp<\/h1>/)
     assert.match(html, /role="tablist"/)
     assert.match(html, /aria-selected="true"[^>]*>Bảo trì</)
     assert.match(html, />Tự nguyện</)
     assert.match(html, /Đang tải quỹ bảo trì/)
-    const voluntary = render(auth(role), AdhocFeesPage, { onBack() {} }, '/phi-phat-sinh?tab=tu-nguyen')
+    const voluntary = render(auth(role), AdhocFeesPage, { onBack() {} }, '/quy-va-dong-gop?tab=tu-nguyen')
     assert.match(voluntary, /Đang tải các đợt vận động/)
     assert.equal(voluntary.includes('Tạo đợt vận động'), role === 'ACCOUNTANT', role)
   }

@@ -1,17 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
-import { apiErrorMessage } from '../api/errors'
-import { getAllProvidersApi, getAllOccupanciesApi, getAllSubscriptionsApi } from '../api/utilities'
-import { getBillingPeriodsApi } from '../api/billing'
-import { getAllHouseholdsApi } from '../api/households'
-import { getAllApartmentsApi } from '../api/apartments'
+import { useUtilityContext } from '../hooks/useUtilityContext'
+import { ROUTES } from '../routes'
 import { periodMonthLabel, periodStatusLabel } from '../utils/billingUtils'
 import { serviceTypeLabel } from '../utils/utilityUtils'
 import PageHeader from '../components/PageHeader'
 import ForbiddenView from '../components/ForbiddenView'
 import FilterBar, { FilterField } from '../components/FilterBar'
-import UtilityBillsTab from '../components/utilities/UtilityBillsTab'
 import ReconciliationTab from '../components/utilities/ReconciliationTab'
 import SubscriptionsTab from '../components/utilities/SubscriptionsTab'
 import ProviderFormModal from '../components/utilities/ProviderFormModal'
@@ -19,7 +15,6 @@ import { AlertTriangleIcon, CheckCircleIcon, PlusIcon } from '../components/Icon
 
 const CONTROL = 'form-control block min-h-11 w-full'
 const TABS = Object.freeze([
-  { id: 'hoa-don', label: 'Hóa đơn', permission: 'utility-bill.read' },
   { id: 'doi-soat', label: 'Đối soát', permission: 'reconciliation.read' },
   { id: 'ma-khach-hang', label: 'Mã khách hàng', permission: 'subscription.read' },
 ])
@@ -36,64 +31,16 @@ export default function UtilityPage({ onBack }) {
 
 function UtilityWorkspace({ tabs, hasPermission }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [revision, setRevision] = useState(0)
-  const [data, setData] = useState({ revision: -1, error: '' })
+  const { context, loading, error, reload } = useUtilityContext()
   const [notice, setNotice] = useState('')
   const [addingProvider, setAddingProvider] = useState(false)
-  const loading = data.revision !== revision
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    Promise.all([
-      getAllProvidersApi(signal),
-      getBillingPeriodsApi(signal),
-      getAllSubscriptionsApi({}, signal),
-      getAllOccupanciesApi(signal),
-      getAllApartmentsApi({ signal }),
-      getAllHouseholdsApi(signal),
-    ])
-      .then(([providers, periods, subscriptions, occupancies, apartments, households]) => {
-        if (signal.aborted) return
-        periods.sort((a, b) => b.startDate.localeCompare(a.startDate))
-        providers.sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-        setData({ revision, error: '', providers, periods, subscriptions, occupancies, apartments, households })
-      })
-      .catch((err) => {
-        if (!signal.aborted) setData({ revision, error: apiErrorMessage(err, 'Không tải được dữ liệu thu hộ.') })
-      })
-    return () => controller.abort()
-  }, [revision])
-
-  const reload = useCallback(() => setRevision((value) => value + 1), [])
-
-  // "Căn B1-0102 · HK-001" for a customer code, through the occupancy it was registered on.
-  const context = useMemo(() => {
-    if (loading || data.error) return null
-    const apartments = new Map(data.apartments.map((row) => [row.id, row]))
-    const households = new Map(data.households.map((row) => [row.id, row]))
-    const occupancies = new Map(data.occupancies.map((row) => [row.id, row]))
-    const placeOfOccupancy = (occupancyId) => {
-      const occupancy = occupancies.get(occupancyId)
-      if (!occupancy) return '—'
-      const apartment = apartments.get(occupancy.apartmentId)?.code
-      const household = households.get(occupancy.householdId)?.code
-      return [apartment && `Căn ${apartment}`, household].filter(Boolean).join(' · ') || '—'
-    }
-    const subscriptions = new Map(data.subscriptions.map((row) => [row.id, row]))
-    return {
-      ...data,
-      subscriptionById: subscriptions,
-      placeOfOccupancy,
-      placeOf: (subscription) => placeOfOccupancy(subscription?.occupancyId),
-    }
-  }, [data, loading])
+  const data = { error }
 
   const active = tabs.find((tab) => tab.id === searchParams.get('tab'))?.id ?? tabs[0].id
   const providers = context?.providers ?? []
   const periods = context?.periods ?? []
   const provider = providers.find((row) => row.id === searchParams.get('ncc')) ?? providers[0] ?? null
-  const usablePeriods = active === 'doi-soat' ? periods.filter((row) => row.status !== 'DRAFT') : periods
+  const usablePeriods = periods.filter((row) => row.status !== 'DRAFT')
   const period = usablePeriods.find((row) => row.id === searchParams.get('ky')) ?? usablePeriods[0] ?? null
 
   const setParam = (key, value) => {
@@ -113,7 +60,7 @@ function UtilityWorkspace({ tabs, hasPermission }) {
     <div className="user-management-container">
       <PageHeader
         title="Thu hộ"
-        description="Tiền điện, nước, Internet thu hộ nhà cung cấp: nhập hóa đơn vào đợt thu, rồi đối soát số đã thu và đã chuyển."
+        description={<>Đối soát tiền điện, nước, Internet thu hộ với nhà cung cấp và quản lý mã khách hàng. Hóa đơn được nhập ở bước 3 của <Link to={ROUTES.billing} className="font-semibold underline">Thu phí</Link>.</>}
         actions={hasPermission('provider.write') && (
           <button type="button" className="btn btn-secondary min-h-11" onClick={() => { setNotice(''); setAddingProvider(true) }} disabled={loading || Boolean(data.error)}>
             <PlusIcon size={16} />
@@ -176,7 +123,7 @@ function UtilityWorkspace({ tabs, hasPermission }) {
             {active !== 'ma-khach-hang' && (
               <FilterField id="utility-period" label="Đợt thu">
                 <select id="utility-period" className={CONTROL} value={period?.id ?? ''} onChange={(event) => setParam('ky', event.target.value)} disabled={usablePeriods.length === 0}>
-                  {usablePeriods.length === 0 && <option value="">{active === 'doi-soat' ? 'Chưa có đợt thu đã gửi cư dân' : 'Chưa có đợt thu'}</option>}
+                  {usablePeriods.length === 0 && <option value="">Chưa có đợt thu đã gửi cư dân</option>}
                   {usablePeriods.map((row) => <option key={row.id} value={row.id}>{periodMonthLabel(row)} · {periodStatusLabel(row.status)}</option>)}
                 </select>
               </FilterField>
@@ -184,9 +131,6 @@ function UtilityWorkspace({ tabs, hasPermission }) {
           </FilterBar>
 
           <div role="tabpanel" id={`utility-panel-${active}`} aria-labelledby={`utility-tab-${active}`} className="grid gap-6">
-            {active === 'hoa-don' && (
-              <UtilityBillsTab key={`${provider.id}|${period?.id}`} provider={provider} period={period} context={context} canWrite={hasPermission('utility-bill.write')} />
-            )}
             {active === 'doi-soat' && (
               <ReconciliationTab
                 key={`${provider.id}|${period?.id}`}

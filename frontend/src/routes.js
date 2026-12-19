@@ -14,10 +14,12 @@ export const ROUTES = Object.freeze({
   tickets: '/phan-anh',
   notices: '/thong-bao',
   sentNotices: '/thong-bao/da-gui',
+  // The price list is step 2 of "Thu phí" now; this address redirects there.
   fixedFees: '/phi-dinh-ky',
-  adhocFees: '/phi-phat-sinh',
+  // Maintenance funds and voluntary campaigns: collected per round, not every month.
+  adhocFees: '/quy-va-dong-gop',
   utilities: '/thu-ho',
-  // Old address of the maintenance page; redirects to the maintenance tab of adhocFees.
+  // Old addresses of the maintenance page; both redirect to the maintenance tab of adhocFees.
   maintenanceFunds: '/quy-bao-tri',
   users: '/quan-ly-tai-khoan',
   auditLogs: '/nhat-ky-kiem-toan',

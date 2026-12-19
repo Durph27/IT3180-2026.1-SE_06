@@ -850,6 +850,8 @@ h1, h2, h3, h4, p {
 
 .filter-buttons-group {
   display: flex;
+  width: fit-content;
+  max-width: 100%;
   gap: 6px;
   background-color: var(--slate-200);
   padding: 3px;

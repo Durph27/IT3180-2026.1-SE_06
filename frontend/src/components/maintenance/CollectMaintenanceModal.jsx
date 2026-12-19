@@ -29,10 +29,10 @@ const BASES = [
 
 /**
  * Collect maintenance money: a description, a total, how to split it and which month's bills it
- * joins. The draft billing period and the maintenance fee type are found or created here, so the
- * accountant never has to prepare them by hand.
+ * joins. Step 3 of "Thu phí" passes its draft `period`, which fixes the month; without one the
+ * draft period is found or created here. The maintenance fee type is created when missing.
  */
-export default function CollectMaintenanceModal({ fund, periods = [], feeTypes = [], occupancies = [], apartments = [], households = [], buildings = [], onClose, onCollected }) {
+export default function CollectMaintenanceModal({ fund, period: fixedPeriod = null, periods = [], feeTypes = [], occupancies = [], apartments = [], households = [], buildings = [], onClose, onCollected }) {
   const today = todayInVietnam()
   const titleId = useId()
   const [saving, setSaving] = useState(false)
@@ -42,7 +42,7 @@ export default function CollectMaintenanceModal({ fund, periods = [], feeTypes =
   const [description, setDescription] = useState('')
   const [totalCost, setTotalCost] = useState('')
   const [basis, setBasis] = useState('EQUAL')
-  const [month, setMonth] = useState(() => defaultMaintenanceMonth(periods, today))
+  const [month, setMonth] = useState(() => (fixedPeriod ? fixedPeriod.startDate.slice(0, 7) : defaultMaintenanceMonth(periods, today)))
   const [someOnly, setSomeOnly] = useState(false)
   const [picked, setPicked] = useState(() => new Set())
   const [search, setSearch] = useState('')
@@ -50,7 +50,7 @@ export default function CollectMaintenanceModal({ fund, periods = [], feeTypes =
   const [serverError, setServerError] = useState('')
 
   const monthOptions = maintenanceMonthOptions(periods, today)
-  const existingPeriod = findPeriodForMonth(periods, month)
+  const existingPeriod = fixedPeriod ?? findPeriodForMonth(periods, month)
   const snapshotDate = existingPeriod?.snapshotDate ?? periodDefaultsForMonth(month, today).snapshotDate
 
   // A few hundred apartments at most, so recomputing on each render stays cheap.
@@ -97,7 +97,7 @@ export default function CollectMaintenanceModal({ fund, periods = [], feeTypes =
     const costError = validateWholeDongAmount(totalCost, { label: 'Tổng tiền', allowZero: false })
     if (costError) next.totalCost = costError
     if (chosen.length === 0) next.apartments = 'Chọn ít nhất một căn.'
-    if (!monthOptions.find((option) => option.month === month)?.available) next.month = 'Tháng này đã gửi phiếu báo phí, hãy chọn tháng khác.'
+    if (fixedPeriod ? fixedPeriod.status !== 'DRAFT' : !monthOptions.find((option) => option.month === month)?.available) next.month = 'Tháng này đã gửi phiếu báo phí, hãy chọn tháng khác.'
     else if (fund.openingDate && snapshotDate < fund.openingDate) next.month = `Quỹ mở ngày ${formatDay(fund.openingDate)}, hãy chọn tháng từ ngày đó trở đi.`
     return next
   }
@@ -187,6 +187,13 @@ export default function CollectMaintenanceModal({ fund, periods = [], feeTypes =
               {typedTotal && !errors.totalCost && <span className="field-hint">= {formatMoney(toCents(typedTotal))}</span>}
               {errorText('totalCost')}
             </div>
+            {fixedPeriod ? (
+              <div className="form-group">
+                <span className="mb-1.5 block font-semibold">Thu vào đợt</span>
+                <p className="m-0 flex min-h-11 items-center text-slate-700">Tháng {monthLabel(month)} · chia theo căn đang ở ngày {formatDay(snapshotDate)}</p>
+                {errorText('month')}
+              </div>
+            ) : (
             <div className="form-group">
               <label htmlFor="collect-month">Thu vào tháng</label>
               <select id="collect-month" className="form-control" value={month} onChange={(event) => setMonth(event.target.value)}>
@@ -198,6 +205,7 @@ export default function CollectMaintenanceModal({ fund, periods = [], feeTypes =
               </select>
               {errorText('month')}
             </div>
+            )}
           </div>
 
           <fieldset className="m-0 mb-3 border-0 p-0">

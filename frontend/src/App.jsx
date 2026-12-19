@@ -21,7 +21,6 @@ import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
 import ReportsPage from './pages/ReportsPage'
 import AdhocFeesPage from './pages/AdhocFeesPage'
-import FixedFeesPage from './pages/FixedFeesPage'
 import UtilityPage from './pages/UtilityPage'
 import { useNoticeSummary } from './hooks/useNoticeSummary'
 import NoticesPage from './pages/NoticesPage'
@@ -38,15 +37,14 @@ const APP_TITLE = 'BlueMoon — Quản lý thu phí'
 const PAGE_TITLES = {
   [ROUTES.overview]: 'Tổng quan',
   [ROUTES.apartments]: 'Căn hộ',
-  [ROUTES.fixedFees]: 'Phí định kỳ',
   [ROUTES.residents]: 'Nhân khẩu',
-  [ROUTES.billing]: 'Đợt thu',
+  [ROUTES.billing]: 'Thu phí',
   [ROUTES.payments]: 'Sổ thu tiền',
   [ROUTES.reports]: 'Báo cáo tài chính',
   [ROUTES.family]: 'Hộ gia đình',
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
   [ROUTES.vehicles]: 'Phương tiện',
-  [ROUTES.adhocFees]: 'Phí phát sinh',
+  [ROUTES.adhocFees]: 'Quỹ & đóng góp',
   [ROUTES.utilities]: 'Thu hộ',
   [ROUTES.users]: 'Quản lý tài khoản',
   [ROUTES.notices]: 'Thông báo',
@@ -55,7 +53,7 @@ const PAGE_TITLES = {
   [ROUTES.tickets]: 'Phản ánh',
 }
 
-// /quy-bao-tri?quy=… keeps working: same fund, now on the maintenance tab of "Phí phát sinh".
+// /quy-bao-tri?quy=… keeps working: same fund, now on the maintenance tab of "Quỹ & đóng góp".
 function LegacyMaintenanceRedirect() {
   const { search } = useLocation()
   const params = new URLSearchParams(search)
@@ -121,7 +119,7 @@ function Workspace({ onLogout }) {
   const pageKey = pathname.replace(/\/+$/, '').toLowerCase()
   const { hasRole, hasPermission } = useAuth()
   const notices = useNoticeSummary(hasRole('RESIDENT') && hasPermission('notice.read'))
-  // Residents call the bills page "Khoản thu"; for staff it is "Đợt thu".
+  // Residents call the bills page "Khoản thu"; for staff it is "Thu phí".
   const residentBilling = pageKey === ROUTES.billing && !STAFF_ROLES.some((role) => hasRole(role))
   const title = residentBilling ? 'Khoản thu' : PAGE_TITLES[pageKey] ?? 'Không tìm thấy trang'
   const goToOverview = () => navigate(ROUTES.overview)
@@ -173,9 +171,9 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.register} element={<ReturnAfterLogin />} />
               <Route path={ROUTES.overview} element={<HomePage />} />
               <Route path={ROUTES.apartments} element={<ApartmentManagement />} />
-              {/* Old address of the price list; it is the "Phí định kỳ" page now. */}
-              <Route path={ROUTES.fees} element={<Navigate to={ROUTES.fixedFees} replace />} />
-              <Route path={ROUTES.fixedFees} element={<FixedFeesPage onBack={goToOverview} />} />
+              {/* Old addresses of the price list; it is step 2 of "Thu phí" now. */}
+              <Route path={ROUTES.fees} element={<Navigate to={ROUTES.billing} replace />} />
+              <Route path={ROUTES.fixedFees} element={<Navigate to={ROUTES.billing} replace />} />
               <Route path={ROUTES.users} element={<UserManagement onBack={goToOverview} />} />
               <Route path={ROUTES.auditLogs} element={<AuditLogsPage onBack={goToOverview} />} />
               <Route path={ROUTES.residents} element={<ResidentManagement />} />
@@ -191,9 +189,10 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
               <Route path={ROUTES.utilities} element={<UtilityPage onBack={goToOverview} />} />
               <Route path={ROUTES.maintenanceFunds} element={<LegacyMaintenanceRedirect />} />
-              {/* Earlier names of the two fee pages. */}
-              <Route path="/phi-co-dinh" element={<Navigate to={ROUTES.fixedFees} replace />} />
+              {/* Earlier names of the fee pages. */}
+              <Route path="/phi-co-dinh" element={<Navigate to={ROUTES.billing} replace />} />
               <Route path="/phi-dot-xuat" element={<KeepQueryRedirect to={ROUTES.adhocFees} />} />
+              <Route path="/phi-phat-sinh" element={<KeepQueryRedirect to={ROUTES.adhocFees} />} />
               <Route path="*" element={<NotFoundView />} />
             </Routes>
           </RoleGuard>

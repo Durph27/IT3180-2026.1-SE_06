@@ -15,7 +15,6 @@ const server = await createServer({
 after(() => server.close())
 const { AuthContext } = await server.ssrLoadModule('/src/context/AuthContext.js')
 const { default: BillingPage } = await server.ssrLoadModule('/src/pages/BillingPage.jsx')
-const { default: FixedFeesPage } = await server.ssrLoadModule('/src/pages/FixedFeesPage.jsx')
 const { default: BillingPeriodSelector } = await server.ssrLoadModule('/src/components/BillingPeriodSelector.jsx')
 const { default: DueDateAlertBanner } = await server.ssrLoadModule('/src/components/DueDateAlertBanner.jsx')
 const { default: FeeItemTable } = await server.ssrLoadModule('/src/components/FeeItemTable.jsx')
@@ -40,12 +39,12 @@ const navProps = {}
 
 test('billing tab follows invoice access and household scope', () => {
   const accountant = render(auth('ACCOUNTANT'), Navbar, navProps)
-  // Staff get three pages: monthly bills, the price list and ad-hoc fees; residents keep one "Khoản thu".
-  assert.match(accountant, /href="\/khoan-thu"[^>]*>.*?Đợt thu/)
-  assert.match(accountant, /href="\/phi-dinh-ky"[^>]*>.*?Phí định kỳ/)
-  assert.match(accountant, /Phí phát sinh/)
-  assert.doesNotMatch(accountant, /Khoản thu|Biểu phí/)
-  assert.doesNotMatch(render(auth('RESIDENT'), Navbar, navProps), /Phí định kỳ|Đợt thu/)
+  // Staff get one "Thu phí" page for the whole month (price list and extras are its steps);
+  // funds and campaigns have their own page. Residents keep one "Khoản thu".
+  assert.match(accountant, /href="\/khoan-thu"[^>]*>.*?Thu phí/)
+  assert.match(accountant, /href="\/quy-va-dong-gop"[^>]*>.*?Quỹ &amp; đóng góp/)
+  assert.doesNotMatch(accountant, /Khoản thu|Biểu phí|Phí định kỳ|Phí phát sinh|href="\/phi-dinh-ky"/)
+  assert.doesNotMatch(render(auth('RESIDENT'), Navbar, navProps), /Phí định kỳ|Đợt thu|Thu phí/)
   assert.match(render(auth('RESIDENT'), Navbar, navProps), /Khoản thu/)
   assert.doesNotMatch(render(auth('RESIDENT', { householdIds: [] }), Navbar, navProps), /Khoản thu/)
   assert.doesNotMatch(render(auth('AUTHORITY'), Navbar, navProps), /Khoản thu/)
@@ -81,7 +80,7 @@ test('outstanding periods show totals and mark the selected period', () => {
 
 test('billing page renders only with both invoice and period access', () => {
   assert.match(render(auth('RESIDENT'), BillingPage, { onBack() {} }), /Các khoản thu của hộ gia đình/)
-  assert.match(render(auth('MANAGER'), BillingPage, { onBack() {} }), /<h1 class="header-title">Đợt thu<\/h1>/)
+  assert.match(render(auth('MANAGER'), BillingPage, { onBack() {} }), /<h1 class="header-title">Thu phí<\/h1>/)
   assert.doesNotMatch(render(auth('AUTHORITY'), BillingPage, { onBack() {} }), /header-title/)
   const noPeriods = auth('RESIDENT', { permissions: ROLE_PERMISSIONS.RESIDENT.filter((permission) => permission !== 'billing-period.read') })
   assert.doesNotMatch(render(noPeriods, BillingPage, { onBack() {} }), /header-title/)
@@ -126,18 +125,13 @@ test('long tables paginate', () => {
   assert.doesNotMatch(html, /Phí 50</)
 })
 
-test('bills and the price list are separate pages; residents get only their bills', () => {
+test('staff get the four-step page; residents get only their bills', () => {
   const manager = render(auth('MANAGER'), BillingPage, { onBack() {} })
   assert.doesNotMatch(manager, /role="tablist"/)
-  assert.match(manager, /Đợt thu/)
-  assert.doesNotMatch(manager, /Thêm phí|Tìm theo tên phí/)
-  const priceList = render(auth('ACCOUNTANT'), FixedFeesPage, { onBack() {} }, '/phi-dinh-ky')
-  assert.match(priceList, /<h1 class="header-title">Phí định kỳ<\/h1>/)
-  assert.match(priceList, /Thêm phí/)
-  for (const role of ['RESIDENT', 'AUTHORITY', 'ADMIN']) assert.match(render(auth(role), FixedFeesPage, { onBack() {} }, '/phi-dinh-ky'), /Bạn không có quyền truy cập/, role)
+  assert.match(manager, /<h1 class="header-title">Thu phí<\/h1>/)
   const resident = render(auth('RESIDENT'), BillingPage, { onBack() {} })
-  assert.doesNotMatch(resident, /role="tablist"/)
-  assert.doesNotMatch(resident, /Bản nháp/)
+  assert.match(resident, /<h1 class="header-title">Khoản thu<\/h1>/)
+  assert.doesNotMatch(resident, /Bản nháp|Thu phí/)
 })
 
 test('only the accountant can create bills; the board only follows collection', () => {
@@ -146,10 +140,6 @@ test('only the accountant can create bills; the board only follows collection', 
   assert.equal(can('MANAGER'), false)
   assert.equal(can('RESIDENT'), false)
   assert.equal(can('ADMIN'), false)
-  assert.match(render(auth('ACCOUNTANT'), FixedFeesPage, { onBack() {} }, '/phi-dinh-ky'), /Thêm phí/)
-  const board = render(auth('MANAGER'), FixedFeesPage, { onBack() {} }, '/phi-dinh-ky')
-  assert.match(board, /Phí định kỳ/)
-  assert.doesNotMatch(board, /Thêm phí/)
 })
 
 test('adding a fee asks only for a name, how it is charged and a price', () => {
@@ -194,9 +184,6 @@ test('the send dialog shows the total, the due date and what would make bills wr
   assert.match(html, /1 căn hộ đang có người ở/)
   assert.match(html, /Gửi cho cư dân/)
   assert.doesNotMatch(html, /Phí phát sinh/)
-  const withMaintenance = render(auth('ACCOUNTANT'), IssueConfirmDialog, { ...props, maintenanceHint: true })
-  assert.match(withMaintenance, /Thu bảo trì&quot; ở trang Phí phát sinh trước khi gửi/)
-  assert.match(withMaintenance, /href="\/phi-phat-sinh\?tab=bao-tri"/)
   const withEmptyBill = render(auth('ACCOUNTANT'), IssueConfirmDialog, { ...props, warnings: { ...props.warnings, emptyInvoices: [{ id: 'x', occupancyId: 'o' }] } })
   assert.match(withEmptyBill, /1 phiếu báo phí không còn khoản phí nào \(A101\)/)
   assert.match(withEmptyBill, /disabled=""[^>]*>Gửi cho cư dân/)

@@ -16,7 +16,7 @@ import { AlertTriangleIcon, CheckCircleIcon, FileTextIcon } from '../Icons'
 const PAGE_SIZE = 20
 
 /** The provider's bills imported into one billing period, and the upload of new ones (UC-44). */
-export default function UtilityBillsTab({ provider, period, context, canWrite }) {
+export default function UtilityBillsTab({ provider, period, context, canWrite, onChanged }) {
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState({ revision: -1, bills: [], billedIds: new Set(), error: '' })
   const [page, setPage] = useState(0)
@@ -53,7 +53,7 @@ export default function UtilityBillsTab({ provider, period, context, canWrite })
       <div className="table-card">
         <div className="empty-state-box">
           <p className="font-semibold text-slate-900">Chưa có đợt thu nào</p>
-          <p>Hóa đơn thu hộ được nhập vào một đợt thu. Hãy tạo đợt thu tháng ở trang <Link to={ROUTES.billing}>Đợt thu</Link> trước.</p>
+          <p>Tạo đợt thu ở trang <Link to={ROUTES.billing}>Thu phí</Link> trước.</p>
         </div>
       </div>
     )
@@ -86,14 +86,15 @@ export default function UtilityBillsTab({ provider, period, context, canWrite })
           disabled={loading || Boolean(data.error)}
           onImported={(result) => {
             setNotice(result.createdCount > 0
-              ? `Đã nhập ${result.createdCount} hóa đơn${result.duplicateCount ? `, bỏ qua ${result.duplicateCount} hóa đơn đã có` : ''}. Hóa đơn được cộng vào phiếu báo phí của từng căn khi lập phiếu ${month} ở trang Đợt thu.`
+              ? `Đã nhập ${result.createdCount} hóa đơn${result.duplicateCount ? `, bỏ qua ${result.duplicateCount} hóa đơn đã có` : ''}.`
               : `Không có hóa đơn mới; ${result.duplicateCount} hóa đơn đã được nhập trước đó.`)
             setRevision((value) => value + 1)
+            onChanged?.()
           }}
         />
       ) : (
         <p className="alert alert-info m-0" role="note">
-          <span>Đợt thu {month} đã gửi cho cư dân nên không nhập thêm hóa đơn. Hóa đơn của nhà cung cấp gửi muộn hãy nhập vào đợt thu tháng sau.</span>
+          <span>Đợt thu {month} đã gửi, không nhập thêm được.</span>
         </p>
       ))}
 
@@ -136,7 +137,7 @@ export default function UtilityBillsTab({ provider, period, context, canWrite })
                     <div className="empty-state-box">
                       <FileTextIcon size={32} className="text-slate-400" />
                       <p className="font-semibold text-slate-900">Chưa nhập hóa đơn nào</p>
-                      <p>{canWrite && period.status === 'DRAFT' ? 'Chọn file hóa đơn của nhà cung cấp ở trên để nhập.' : `${provider.name} chưa có hóa đơn trong đợt thu này.`}</p>
+                      <p>{canWrite && period.status === 'DRAFT' ? 'Chọn file ở trên để nhập.' : `${provider.name} chưa có hóa đơn trong đợt thu này.`}</p>
                     </div>
                   </td>
                 </tr>
