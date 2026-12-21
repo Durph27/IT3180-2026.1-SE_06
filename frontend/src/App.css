@@ -394,7 +394,8 @@ h1, h2, h3, h4, p {
   box-shadow: inset 0 -160px 100px -70px #071734;
 }
 
-.login-showcase-side h2 {
+.login-showcase-side strong {
+  display: block;
   font: 800 clamp(2rem, 3vw, 3.8rem)/1.25 var(--font-family);
   letter-spacing: -0.04em;
 }
@@ -1312,6 +1313,9 @@ dialog::backdrop {
   .login-form-side { padding: 32px 22px; }
   .login-card-inner > .bluemoon-logo { margin-bottom: 24px; }
   .register-wrapper .login-form-side { padding: 24px 20px; }
+}
+@media (min-width: 561px) and (max-width: 900px) {
+  .login-showcase-side { height: 30vw; background-position: center 17%; }
 }
 @media (max-width: 900px) and (max-height: 740px) {
   .login-showcase-side { display: none; }

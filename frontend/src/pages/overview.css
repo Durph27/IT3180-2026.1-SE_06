@@ -56,11 +56,14 @@
 .overview-metrics > div { container-type: inline-size; }
 .overview-value {
   font-weight: 800;
-  font-size: clamp(1.1rem, 12cqw, 1.65rem);
+  font-size: clamp(1rem, 11.5cqw, 1.65rem);
   line-height: 1.35;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
+.overview-metrics:has([data-long]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview-value[data-long] { font-size: clamp(0.94rem, 7.7cqw, 1.65rem); }
+
 .overview-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(285px, 32%);
@@ -102,10 +105,14 @@
   .overview-heading .btn { padding-inline: 12px; }
   .overview-heading select { flex: 1; min-width: 0; }
   .overview-heading .btn span { position: absolute; clip-path: inset(50%); }
+  .overview-heading:not(:has(select)) { flex-wrap: nowrap; }
+  .overview-heading > div:last-child { flex-shrink: 0; max-width: 100%; }
+  .overview-metrics:has([data-long]) { grid-template-columns: minmax(0, 1fr); }
   .overview-metrics { gap: 10px; }
   .overview-metrics > div { padding: 12px; }
   .overview-content section { padding: 16px; }
 }
 @media (max-width: 370px) {
+  .overview-heading select { font-size: 0.82rem; padding-inline: 6px; }
   .overview-metrics { grid-template-columns: minmax(0, 1fr); }
 }

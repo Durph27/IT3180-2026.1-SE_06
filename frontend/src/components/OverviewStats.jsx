@@ -16,7 +16,7 @@ export function OverviewMetric({ icon: Icon, label, value, tone = 'default', una
       {value === '…' ? (
         <div className="h-8 w-2/3 rounded-md bg-slate-100 motion-safe:animate-pulse" aria-label="Đang tải" role="status" />
       ) : (
-        <strong className="overview-value">{unavailable ? '—' : value}</strong>
+        <strong className="overview-value" data-long={String(value).length > 14 || undefined}>{unavailable ? '—' : value}</strong>
       )}
     </div>
   )

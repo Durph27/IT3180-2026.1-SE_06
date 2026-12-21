@@ -192,21 +192,22 @@ export default function HomePage() {
     [isLoaded, loaded]
   )
 
+  const directoryData = isLoaded && isAuthorityOnly ? loaded : null
   const residenceBreakdown = useMemo(() => {
-    if (!isLoaded || !isAuthorityOnly || !loaded.residents.length) {
+    if (!directoryData?.residents.length) {
       return { total: 0, permanent: 0, temporaryResidence: 0, temporaryAbsence: 0, movedOut: 0, unassigned: 0 }
     }
     const directory = buildResidentDirectory({
-      residents: loaded.residents,
-      households: loaded.households,
-      memberships: loaded.memberships,
-      occupancies: loaded.occupancies,
-      apartments: loaded.apartments,
-      residenceChanges: loaded.approvedChangesForDir,
+      residents: directoryData.residents,
+      households: directoryData.households,
+      memberships: directoryData.memberships,
+      occupancies: directoryData.occupancies,
+      apartments: directoryData.apartments,
+      residenceChanges: directoryData.approvedChangesForDir,
       at: todayInVietnam(),
     })
     return summarizeResidentDirectory(directory)
-  }, [isLoaded, isAuthorityOnly, loaded])
+  }, [directoryData])
 
   const billingSummary = useMemo(() => {
     if (!isLoaded || loaded.mode !== 'staff') {

@@ -40,7 +40,7 @@ export default function LoginForm({ onRegister }) {
     <main className="login-split-wrapper">
       <div className="login-showcase-side">
         <div>
-          <h2>Chung cư BlueMoon</h2>
+          <strong>Chung cư BlueMoon</strong>
           <p>Quản lý căn hộ và thu phí</p>
         </div>
       </div>

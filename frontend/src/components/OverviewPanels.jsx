@@ -98,7 +98,9 @@ export function BillingProgressCard({
             </dl>
           </div>
           <p className="text-sm text-slate-600">
-            Đã thanh toán đủ {reconciliation.paidCount}/{activeInvoiceCount} phiếu báo phí.
+            {activeInvoiceCount
+              ? `Đã thanh toán đủ ${reconciliation.paidCount}/${activeInvoiceCount} phiếu báo phí.`
+              : 'Chưa có phiếu báo phí trong kỳ.'}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
