@@ -5,6 +5,7 @@ import { formatDate, formatMoney, periodMonthLabel, toCents } from '../utils/bil
 import { formatDateTime, PAYMENT_CHANNEL_LABELS } from '../utils/paymentUtils'
 import { formatDateVn } from '../utils/residentDirectoryUtils'
 import { RESIDENCE_CHANGE_STATUS, RESIDENCE_CHANGE_TYPES } from '../utils/residenceValidation'
+import { RatioRing } from './OverviewStats'
 import StatusBadge from './StatusBadge'
 import {
   AlertTriangleIcon,
@@ -16,7 +17,8 @@ import {
   HomeIcon,
   QrCodeIcon,
   ReceiptIcon,
-  ReceiptTaxIcon,
+  ArrowRightIcon,
+  ClockIcon,
   ShieldCheckIcon,
   UsersIcon,
   WalletIcon,
@@ -34,7 +36,6 @@ export function BillingProgressCard({
   canGenerate = false,
   canRecordPayment = false,
 }) {
-  const labelId = useId()
   const { currentPeriod, activeInvoiceCount, reconciliation, collectionPercent } = billingSummary || {}
   const periodBadge = currentPeriod ? PERIOD_BADGES[currentPeriod.status] || PERIOD_BADGES.DRAFT : null
 
@@ -42,9 +43,9 @@ export function BillingProgressCard({
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="overview-billing-title">
       <div className="flex flex-wrap items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
         <div>
-          <h3 id="overview-billing-title" className="text-base font-bold text-slate-900">
+          <h2 id="overview-billing-title" className="text-base font-bold text-slate-900">
             Tiến độ kỳ thu hiện tại
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             {currentPeriod
               ? `${periodMonthLabel(currentPeriod)} · Hạn nộp ${formatDate(currentPeriod.dueDate)}`
@@ -59,9 +60,9 @@ export function BillingProgressCard({
       {!currentPeriod && !loading && (
         <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
           <p className="text-sm font-semibold text-slate-700">Chưa có kỳ thu để tổng hợp số liệu</p>
-          <p className="mt-1 text-xs text-slate-500">Bấm “Lập phiếu báo phí” ở trang Đợt thu để bắt đầu thu phí tháng này.</p>
+          {canGenerate && <p className="mt-1 text-xs text-slate-500">Tạo đợt thu đầu tiên trong mục Thu phí.</p>}
           <Link to={ROUTES.billing} className="btn btn-primary btn-sm mt-3 no-underline">
-            Mở Đợt thu
+            Mở mục Thu phí
           </Link>
         </div>
       )}
@@ -88,42 +89,17 @@ export function BillingProgressCard({
             </div>
           )}
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <label id={labelId} className="font-semibold text-slate-700">
-                Tỷ lệ hoàn thành thu phí ({reconciliation.paidCount}/{activeInvoiceCount} phiếu báo phí)
-              </label>
-              <span className="font-bold text-slate-900 tabular-nums">{collectionPercent}%</span>
-            </div>
-            <progress
-              className="overview-progress"
-              style={{ '--progress-bar-fill': collectionPercent >= 100 ? 'var(--emerald-600, #059669)' : 'var(--primary)' }}
-              max={100}
-              value={collectionPercent}
-              aria-labelledby={labelId}
-            />
+          <div className="overview-chart">
+            <RatioRing percent={collectionPercent} label="Đã thu" />
+            <dl>
+              <div><dt>Tổng phải thu</dt><dd>{formatMoney(reconciliation.totalInvoiceAmount)}</dd></div>
+              <div><dt>Đã thực thu</dt><dd>{formatMoney(reconciliation.totalPaid)}</dd></div>
+              <div><dt>Còn nợ</dt><dd>{formatMoney(reconciliation.totalOutstanding)}</dd></div>
+            </dl>
           </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-50 px-3.5 py-2.5">
-              <span className="block text-xs text-slate-500">Tổng phải thu</span>
-              <strong className="mt-0.5 block text-base font-extrabold text-slate-900 tabular-nums">
-                {formatMoney(reconciliation.totalInvoiceAmount)}
-              </strong>
-            </div>
-            <div className="rounded-xl bg-emerald-50/70 px-3.5 py-2.5">
-              <span className="block text-xs text-emerald-800">Đã thực thu</span>
-              <strong className="mt-0.5 block text-base font-extrabold text-emerald-700 tabular-nums">
-                {formatMoney(reconciliation.totalPaid)}
-              </strong>
-            </div>
-            <div className="rounded-xl bg-amber-50/70 px-3.5 py-2.5">
-              <span className="block text-xs text-amber-800">Còn nợ ({reconciliation.debtCount} hộ)</span>
-              <strong className="mt-0.5 block text-base font-extrabold text-amber-800 tabular-nums">
-                {formatMoney(reconciliation.totalOutstanding)}
-              </strong>
-            </div>
-          </div>
+          <p className="text-sm text-slate-600">
+            Đã thanh toán đủ {reconciliation.paidCount}/{activeInvoiceCount} phiếu báo phí.
+          </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Link to={ROUTES.billing} className="btn btn-secondary btn-sm no-underline">
@@ -157,11 +133,11 @@ export function PendingResidenceChangesCard({
 
   return (
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="overview-changes-title">
-      <div className="flex items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
         <div>
-          <h3 id="overview-changes-title" className="text-base font-bold text-slate-900">
+          <h2 id="overview-changes-title" className="text-base font-bold text-slate-900">
             {heading}
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             {isPending
               ? totalCount > 0
@@ -213,11 +189,11 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
 
   return (
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="overview-payments-title">
-      <div className="flex items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
         <div>
-          <h3 id="overview-payments-title" className="text-base font-bold text-slate-900">
+          <h2 id="overview-payments-title" className="text-base font-bold text-slate-900">
             Phiếu thu gần đây
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             Tiền mặt: <strong className="text-slate-700 tabular-nums">{formatMoney(cashTotal || 0n)}</strong> · Chuyển khoản:{' '}
             <strong className="text-slate-700 tabular-nums">{formatMoney(bankTransferTotal || 0n)}</strong>
@@ -247,8 +223,8 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
       ) : (
         <ul className="mt-3 divide-y divide-slate-100 p-0 list-none m-0">
           {recentPayments.map((pay) => (
-            <li key={pay.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-              <div className="min-w-0 flex-1">
+            <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-xs">
+              <div className="min-w-0 flex-1 basis-36">
                 <span className="block truncate font-mono font-bold text-slate-900" title={pay.paymentNo}>
                   {pay.paymentNo}
                 </span>
@@ -256,7 +232,7 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
                   {PAYMENT_CHANNEL_LABELS[pay.channel] || pay.channel} · {formatDateTime(pay.paidAt)}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <strong className={`tabular-nums ${pay.status === 'VOIDED' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
                   {formatMoney(toCents(pay.amount))}
                 </strong>
@@ -281,9 +257,9 @@ export function ResidenceBreakdownCard({ summary, apartmentSummary, loading = fa
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="overview-residence-title">
       <div className="flex flex-wrap items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
         <div>
-          <h3 id="overview-residence-title" className="text-base font-bold text-slate-900">
+          <h2 id="overview-residence-title" className="text-base font-bold text-slate-900">
             Cơ cấu trạng thái lưu trú toàn chung cư
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             Căn hộ đang có cư trú: <strong className="text-slate-800">{apartmentSummary.occupied}/{apartmentSummary.total}</strong> ({apartmentSummary.occupancyRate}%)
           </p>
@@ -338,9 +314,9 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="overview-resident-hh-title">
       <div className="flex flex-wrap items-start justify-between gap-3 border-0 border-b border-solid border-slate-100 pb-3.5">
         <div>
-          <h3 id="overview-resident-hh-title" className="text-base font-bold text-slate-900">
+          <h2 id="overview-resident-hh-title" className="text-base font-bold text-slate-900">
             Khoản thu &amp; Giao dịch — {householdLabel}
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             {totalOutstanding > 0n
               ? `Tổng công nợ chưa thanh toán: ${formatMoney(totalOutstanding)} (${outstandingPeriods.length} kỳ)`
@@ -357,9 +333,9 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
       {loading ? (
         <p className="mt-4 text-xs text-slate-500" role="status">Đang tải thông tin hộ gia đình…</p>
       ) : (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4">
           <div className="rounded-xl border border-solid border-slate-200 bg-slate-50/60 p-3.5">
-            <h4 className="m-0 text-xs font-bold uppercase tracking-wider text-slate-600">Các kỳ cần đóng</h4>
+            <h3 className="m-0 text-sm font-bold text-slate-600">Các kỳ cần đóng</h3>
             {outstandingPeriods.length === 0 ? (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-700">
                 <CheckCircleIcon size={15} /> Không còn khoản nợ đọng.
@@ -367,12 +343,12 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
             ) : (
               <ul className="mt-2 space-y-2 p-0 list-none m-0">
                 {outstandingPeriods.map((entry) => (
-                  <li key={entry.period.id} className="flex items-center justify-between gap-2 text-xs">
+                  <li key={entry.period.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span>
                       <strong className="text-slate-900">{periodMonthLabel(entry.period)}</strong>
                       <span className="block text-slate-500">Hạn: {formatDate(entry.period.dueDate)}</span>
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <strong className="font-bold text-amber-800 tabular-nums">{formatMoney(entry.amount)}</strong>
                       {canReadInvoices && (
                         <Link
@@ -391,20 +367,20 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
           </div>
 
           <div className="rounded-xl border border-solid border-slate-200 bg-slate-50/60 p-3.5">
-            <h4 className="m-0 text-xs font-bold uppercase tracking-wider text-slate-600">Thanh toán gần đây</h4>
+            <h3 className="m-0 text-sm font-bold text-slate-600">Thanh toán gần đây</h3>
             {!recentPayments?.length ? (
               <p className="mt-2 text-xs text-slate-500">Chưa phát sinh lịch sử nộp tiền.</p>
             ) : (
               <ul className="mt-2 space-y-2 p-0 list-none m-0">
                 {recentPayments.map((pay) => (
-                  <li key={pay.id} className="flex items-center justify-between gap-3 text-xs">
+                  <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 text-xs">
                     <span className="min-w-0 flex-1">
                       <strong className="block truncate font-mono text-slate-900" title={pay.paymentNo}>
                         {pay.paymentNo}
                       </strong>
                       <span className="block text-slate-500">{formatDateTime(pay.paidAt)}</span>
                     </span>
-                    <strong className="shrink-0 font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
+                    <strong className="font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
                   </li>
                 ))}
               </ul>
@@ -426,8 +402,8 @@ export function QuickActionsPanel({ links = [] }) {
     billing: ReceiptIcon,
     payments: CreditCardIcon,
     reports: BarChartIcon,
-    fees: ReceiptTaxIcon,
-    maintenanceFunds: WalletIcon,
+    auditLogs: ClockIcon,
+    adhocFees: WalletIcon,
     users: ShieldCheckIcon,
     family: HomeIcon,
   }
@@ -435,25 +411,22 @@ export function QuickActionsPanel({ links = [] }) {
   return (
     <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="quick-actions-title">
       <h2 id="quick-actions-title" className="text-base font-bold text-slate-900">
-        Không gian tác nghiệp
+        Thao tác nhanh
       </h2>
-      <p className="mt-0.5 text-xs text-slate-500">Truy cập nhanh các phân hệ được cấp quyền</p>
-      <div className="mt-3.5 flex flex-col gap-2">
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1">
         {links.map((item) => {
           const Icon = iconMap[item.key] || ApartmentIcon
           return (
             <Link
               key={item.to}
               to={item.to}
-              className="flex items-center gap-3 rounded-xl border border-solid border-slate-200 bg-white px-3.5 py-2.5 text-left no-underline transition-colors hover:border-(--primary-border) hover:bg-(--primary-light)"
+              className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-2.5 text-sm font-semibold text-slate-800 no-underline transition-colors hover:bg-blue-50 hover:text-blue-700"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--primary-light) text-(--primary)" aria-hidden="true">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700" aria-hidden="true">
                 <Icon size={18} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-slate-900">{item.title}</span>
-                <span className="block truncate text-xs text-slate-500">{item.description}</span>
-              </span>
+              <span className="min-w-0 flex-1">{item.title}</span>
+              <ArrowRightIcon size={16} className="shrink-0 text-slate-400" />
             </Link>
           )
         })}

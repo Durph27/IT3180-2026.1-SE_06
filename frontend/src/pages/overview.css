@@ -1,0 +1,111 @@
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #0b1733;
+  overflow-wrap: anywhere;
+  font-family: 'Noto Sans', sans-serif;
+}
+
+.overview :is(h1, h2, h3, .overview-value) { font-family: var(--font-family); }
+
+.overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px 28px;
+  border-radius: 18px;
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(105deg, #0b2254, #17448b);
+  color: white;
+}
+
+.overview-heading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: url('../assets/bluemoon-night.svg') right 47% / 440px auto no-repeat;
+  mask-image: linear-gradient(to left, #0009, transparent min(440px, 65%));
+}
+
+.overview-heading h1 {
+  color: inherit;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+
+.overview-heading p { margin-top: 5px; font-size: 0.875rem; color: #d8e9ff; }
+.overview-heading .btn { min-height: 42px; background: white; color: #123068; }
+.overview-heading select { width: auto; max-width: 100%; min-height: 42px; color: #0b1733; }
+.overview :is(button, a, select):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.overview-metrics > div { container-type: inline-size; }
+.overview-value {
+  font-weight: 800;
+  font-size: clamp(1.1rem, 12cqw, 1.65rem);
+  line-height: 1.35;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.overview-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 32%);
+  align-items: start;
+  gap: 20px;
+}
+
+.overview-chart {
+  margin: 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.overview-chart dl { flex: 1 1 220px; min-width: 0; }
+.overview-chart dl div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0;
+  font-size: 0.875rem;
+  color: #475569;
+}
+.overview-chart dd { font-weight: 700; font-variant-numeric: tabular-nums; color: #0b1733; }
+.overview-chart dl div:nth-child(2) dd { color: #047857; }
+.overview-chart dl div:nth-child(3) dd { color: #b45309; }
+.overview-chart dl div + div { border-top: 1px solid #e2e8f0; }
+.overview :is(.btn, a) { white-space: normal; }
+@media (max-width: 1199px) {
+  .overview-content { grid-template-columns: minmax(0, 1fr); }
+  .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .overview, .overview-content { gap: 14px; }
+  .overview-heading { padding: 18px; }
+  .overview-heading::before { background-size: 320px auto; opacity: .6; }
+  .overview-heading .btn { padding-inline: 12px; }
+  .overview-heading select { flex: 1; min-width: 0; }
+  .overview-heading .btn span { position: absolute; clip-path: inset(50%); }
+  .overview-metrics { gap: 10px; }
+  .overview-metrics > div { padding: 12px; }
+  .overview-content section { padding: 16px; }
+}
+@media (max-width: 370px) {
+  .overview-metrics { grid-template-columns: minmax(0, 1fr); }
+}

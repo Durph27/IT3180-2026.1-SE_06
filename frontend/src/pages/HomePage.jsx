@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { ROUTES } from '../routes'
 import { formatDate, formatMoney, STAFF_ROLES } from '../utils/billingUtils'
@@ -19,9 +18,8 @@ import {
   summarizeBillingOverview,
   summarizeResidentOverview,
 } from '../utils/overviewUtils'
-import PageHeader from '../components/PageHeader'
-import StatCard from '../components/StatCard'
-import StatusBadge from '../components/StatusBadge'
+import { AccountOverview, OverviewMetric } from '../components/OverviewStats'
+import './overview.css'
 import DueDateAlertBanner from '../components/DueDateAlertBanner'
 import {
   BillingProgressCard,
@@ -273,117 +271,22 @@ export default function HomePage() {
     return { totalUsers, activeUsers, lockedUsers, roleCount }
   }, [isLoaded, loaded])
 
-  const quickLinks = useMemo(() => {
-    const links = []
-    if (canViewApartments && buildingWide) {
-      links.push({
-        key: 'apartments',
-        to: ROUTES.apartments,
-        title: 'Hồ sơ căn hộ',
-        description: 'Tra cứu mã căn hộ, diện tích và trạng thái ở.',
-      })
-    }
-    if (canViewResidents && canViewHouseholds && buildingWide) {
-      links.push({
-        key: 'residents',
-        to: ROUTES.residents,
-        title: isAuthorityOnly ? 'Rà soát lưu trú & Xuất Excel' : 'Nhân khẩu & Lưu trú',
-        description: 'Tìm kiếm đa tiêu chí, dòng thời gian và xuất Excel.',
-      })
-    }
-    if (canViewChanges) {
-      links.push({
-        key: 'residenceChanges',
-        to: ROUTES.residenceChanges,
-        title: 'Tạm trú, tạm vắng',
-        description: canApproveChanges
-          ? 'Tiếp nhận và duyệt biến động cư trú.'
-          : ownHousehold
-            ? 'Đăng ký tạm trú, tạm vắng cho hộ.'
-            : 'Theo dõi hồ sơ biến động cư trú.',
-      })
-    }
-    if (canViewBilling) {
-      links.push({
-        key: 'billing',
-        to: ROUTES.billing,
-        title: ownHousehold ? 'Khoản thu của hộ' : 'Thu phí',
-        description: ownHousehold
-          ? 'Xem phiếu báo phí và công nợ từng tháng.'
-          : canGenerateInvoices
-            ? 'Lập đợt thu theo 4 bước: đợt thu, phí định kỳ, khoản phát sinh, phiếu báo phí.'
-            : 'Theo dõi phiếu báo phí từng tháng.',
-      })
-    }
-    if (canViewPayments) {
-      links.push({
-        key: 'payments',
-        to: ROUTES.payments,
-        title: ownHousehold ? 'Lịch sử nộp tiền' : 'Sổ thu tiền',
-        description: ownHousehold
-          ? 'Xem biên lai điện tử các lần nộp tiền.'
-          : canRecordPayment
-            ? 'Ghi nhận thanh toán, in và tải biên lai PDF.'
-            : 'Theo dõi lịch sử thu tiền và biên lai điện tử.',
-      })
-    }
-    if (buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))) {
-      links.push({
-        key: 'reports',
-        to: ROUTES.reports,
-        title: 'Báo cáo tài chính',
-        description: hasPermission('report.export')
-          ? 'Thống kê doanh thu, nợ đọng và xuất báo cáo CSV/Excel.'
-          : 'Theo dõi tổng thu, nợ đọng và đóng góp tự nguyện.',
-      })
-    }
-    if (canViewMaintenance) {
-      links.push({
-        key: 'maintenanceFunds',
-        to: ROUTES.adhocFees,
-        title: 'Quỹ & đóng góp',
-        description: hasPermission('maintenance-fund.write')
-          ? 'Quỹ bảo trì, khoản chi, đóng góp tự nguyện và đối chiếu quỹ.'
-          : 'Theo dõi quỹ bảo trì và các đợt đóng góp tự nguyện.',
-      })
-    }
-    if (ownHousehold && householdId && canViewHouseholds) {
-      links.push({
-        key: 'family',
-        to: ROUTES.family,
-        title: 'Hộ gia đình',
-        description: 'Xem thành viên đang cư trú trong hộ.',
-      })
-    }
-    if (canManageUsers) {
-      links.push({
-        key: 'users',
-        to: ROUTES.users,
-        title: 'Quản lý tài khoản',
-        description: hasPermission('rbac.manage')
-          ? 'Quản lý người dùng, phân vai trò và bảo mật.'
-          : 'Tạo, khóa/mở khóa tài khoản trong hệ thống.',
-      })
-    }
-    return links
-  }, [
-    buildingWide,
-    ownHousehold,
-    isAuthorityOnly,
-    householdId,
-    canViewApartments,
-    canViewResidents,
-    canViewHouseholds,
-    canViewChanges,
-    canApproveChanges,
-    canViewBilling,
-    canGenerateInvoices,
-    canViewPayments,
-    canRecordPayment,
-    canViewMaintenance,
-    canManageUsers,
-    hasPermission,
-  ])
+  const quickLinks = [
+    canApproveChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
+    canManageUsers && isAdminOnly && ['users', 'Quản lý tài khoản'],
+    hasPermission('audit.read') && ['auditLogs', 'Nhật ký kiểm toán'],
+    canViewResidents && canViewHouseholds && buildingWide &&
+      ['residents', isAuthorityOnly ? 'Rà soát lưu trú & Xuất Excel' : 'Nhân khẩu & Lưu trú'],
+    canViewBilling && ['billing', ownHousehold ? 'Khoản thu của hộ' : 'Thu phí'],
+    canViewPayments && ['payments', ownHousehold ? 'Lịch sử nộp tiền' : 'Sổ thu tiền'],
+    buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions')) &&
+      ['reports', 'Báo cáo tài chính'],
+    canViewMaintenance && ['adhocFees', 'Quỹ & đóng góp'],
+    canViewApartments && buildingWide && ['apartments', 'Hồ sơ căn hộ'],
+    canViewChanges && !canApproveChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
+    ownHousehold && householdId && canViewHouseholds && ['family', 'Hộ gia đình'],
+    canManageUsers && !isAdminOnly && ['users', 'Quản lý tài khoản'],
+  ].filter(Boolean).map(([key, title]) => ({ key, title, to: ROUTES[key] }))
 
   const openHouseholdCount = isLoaded && loaded.mode === 'staff'
     ? loaded.households.filter((h) => !h.closedAt).length
@@ -392,30 +295,45 @@ export default function HomePage() {
   const pendingChangeTotal = isLoaded ? loaded.changePage?.totalElements || 0 : 0
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={`Xin chào, ${user?.displayName || user?.username || 'Bạn'}!`}
-        description={
-          ownHousehold
-            ? 'Theo dõi thông tin cư trú, khoản thu và yêu cầu của hộ gia đình bạn.'
-            : isAdminOnly
-              ? 'Quản lý tài khoản người dùng, phân vai trò RBAC và kiểm soát truy cập hệ thống.'
-              : 'Các phân hệ tác nghiệp và số liệu vận hành được hiển thị theo quyền truy cập.'
-        }
-        actions={
-          shouldLoadData && (
+    <div className="overview">
+      <header className="overview-heading">
+        <div className="min-w-0">
+          <h1>Xin chào, {user?.displayName || user?.username || 'Bạn'}!</h1>
+          <p>{isAdminOnly ? 'Quản trị hệ thống' : `${roleName} · ${ownHousehold ? 'Hộ gia đình của bạn' : 'Toàn chung cư'}`}</p>
+        </div>
+        <div className="flex min-w-0 items-center gap-3">
+          {ownHousehold && householdId && (
+            <>
+              <label htmlFor="dashboard-household" className="sr-only">Hộ gia đình đang xem</label>
+              <select
+                id="dashboard-household"
+                className="form-control"
+                value={householdId}
+                onChange={(event) => setSelectedHousehold(event.target.value)}
+              >
+                {householdIds.map((id) => (
+                  <option key={id} value={id}>
+                    {isLoaded && loaded.mode === 'resident'
+                      ? formatHouseholdDisplayLabel(id, loaded.households, loaded.occupancies, loaded.apartments)
+                      : `Hộ ${id}`}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {shouldLoadData && (
             <button
               type="button"
-              className="btn btn-secondary inline-flex items-center gap-1.5"
+              className="btn btn-outline"
               onClick={() => setRefreshTick((v) => v + 1)}
               disabled={loading}
             >
               <RefreshIcon size={16} />
               <span>Làm mới</span>
             </button>
-          )
-        }
-      />
+          )}
+        </div>
+      </header>
 
       {ownHousehold && householdIds.length === 0 && (
         <p className="alert alert-info" role="status">
@@ -429,25 +347,25 @@ export default function HomePage() {
 
       {/* Role-targeted KPI Strip */}
       {buildingWide && isAdminOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số quản trị hệ thống">
-          <StatCard label="Tổng tài khoản" value={loading ? '…' : adminStats.totalUsers} icon={UsersIcon} />
-          <StatCard label="Đang hoạt động" value={loading ? '…' : adminStats.activeUsers} icon={CheckCircleIcon} tone="success" />
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số quản trị hệ thống">
+          <OverviewMetric label="Tổng tài khoản" value={loading ? '…' : adminStats.totalUsers} icon={UsersIcon} />
+          <OverviewMetric label="Đang hoạt động" value={loading ? '…' : adminStats.activeUsers} icon={CheckCircleIcon} tone="success" />
+          <OverviewMetric
             label="Bị khóa / Vô hiệu"
             value={loading ? '…' : adminStats.lockedUsers}
             icon={ShieldCheckIcon}
             tone={adminStats.lockedUsers > 0 ? 'warning' : 'default'}
           />
-          <StatCard label="Vai trò hệ thống" value={loading ? '…' : adminStats.roleCount || 5} icon={ShieldCheckIcon} />
+          <OverviewMetric label="Vai trò hệ thống" value={loading ? '…' : adminStats.roleCount || 5} icon={ShieldCheckIcon} />
         </section>
       )}
 
       {buildingWide && isAuthorityOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số cư trú">
-          <StatCard label="Tổng nhân khẩu" value={loading ? '…' : residentTotalCount} icon={UsersIcon} />
-          <StatCard label="Đang thường trú" value={loading ? '…' : residenceBreakdown.permanent} icon={CheckCircleIcon} tone="success" />
-          <StatCard label="Đang tạm trú" value={loading ? '…' : residenceBreakdown.temporaryResidence} icon={CalendarIcon} />
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số cư trú">
+          <OverviewMetric label="Tổng nhân khẩu" value={loading ? '…' : residentTotalCount} icon={UsersIcon} />
+          <OverviewMetric label="Đang thường trú" value={loading ? '…' : residenceBreakdown.permanent} icon={CheckCircleIcon} tone="success" />
+          <OverviewMetric label="Đang tạm trú" value={loading ? '…' : residenceBreakdown.temporaryResidence} icon={CalendarIcon} />
+          <OverviewMetric
             label="Tạm vắng / Chuyển đi"
             value={loading ? '…' : residenceBreakdown.temporaryAbsence + residenceBreakdown.movedOut}
             icon={ApartmentIcon}
@@ -457,25 +375,25 @@ export default function HomePage() {
       )}
 
       {buildingWide && isAccountantOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số tài chính kế toán">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số tài chính kế toán">
+          <OverviewMetric
             label={billingSummary.currentPeriod ? `Phải thu (${billingSummary.currentPeriod.code})` : 'Tổng phải thu'}
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalInvoiceAmount)}
             icon={ReceiptIcon}
           />
-          <StatCard
+          <OverviewMetric
             label="Đã thu kỳ hiện tại"
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalPaid)}
             icon={CreditCardIcon}
             tone="success"
           />
-          <StatCard
+          <OverviewMetric
             label="Công nợ còn lại"
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalOutstanding)}
             icon={CalendarIcon}
             tone={billingSummary.reconciliation.totalOutstanding > 0n ? 'warning' : 'default'}
           />
-          <StatCard
+          <OverviewMetric
             label="Số dư Quỹ bảo trì"
             value={loading ? '…' : formatMoney(billingSummary.maintenanceSummary.totalBalance)}
             icon={WalletIcon}
@@ -484,24 +402,24 @@ export default function HomePage() {
       )}
 
       {buildingWide && !isAuthorityOnly && !isAccountantOnly && !isAdminOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số điều hành chung cư">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số điều hành chung cư">
+          <OverviewMetric
             label="Căn hộ có cư trú"
             value={loading ? '…' : `${apartmentSummary.occupied}/${apartmentSummary.total}`}
             icon={ApartmentIcon}
           />
-          <StatCard
+          <OverviewMetric
             label="Nhân khẩu / Hộ mở"
             value={loading ? '…' : `${residentTotalCount} / ${openHouseholdCount}`}
             icon={UsersIcon}
           />
-          <StatCard
+          <OverviewMetric
             label="Đơn cư trú chờ duyệt"
             value={loading ? '…' : pendingChangeTotal}
             icon={CalendarIcon}
             tone={pendingChangeTotal > 0 ? 'warning' : 'default'}
           />
-          <StatCard
+          <OverviewMetric
             label={billingSummary.currentPeriod ? `Đã thu (${billingSummary.currentPeriod.code})` : 'Đã thu kỳ này'}
             value={loading ? '…' : `${billingSummary.collectionPercent}%`}
             icon={ReceiptIcon}
@@ -511,14 +429,14 @@ export default function HomePage() {
       )}
 
       {ownHousehold && householdId && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số hộ gia đình">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số hộ gia đình">
+          <OverviewMetric
             label="Cần thanh toán"
             value={loading ? '…' : formatMoney(residentSummary?.totalOutstanding || 0n)}
             icon={ReceiptIcon}
             tone={(residentSummary?.totalOutstanding || 0n) > 0n ? 'warning' : 'success'}
           />
-          <StatCard
+          <OverviewMetric
             label="Hạn nộp gần nhất"
             value={
               loading
@@ -529,12 +447,12 @@ export default function HomePage() {
             }
             icon={CalendarIcon}
           />
-          <StatCard
+          <OverviewMetric
             label="Thành viên hộ"
             value={loading ? '…' : residentSummary?.activeMemberCount || 0}
             icon={UsersIcon}
           />
-          <StatCard
+          <OverviewMetric
             label="Đơn biến động chờ duyệt"
             value={loading ? '…' : residentSummary?.pendingChangeCount || 0}
             icon={CheckCircleIcon}
@@ -543,27 +461,10 @@ export default function HomePage() {
       )}
 
       {/* Primary Two-Column Operational Workspace */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
-        <div className="flex flex-col gap-6">
+      <div className="overview-content">
+        <div className="flex min-w-0 flex-col gap-5">
           {buildingWide && isAdminOnly && (
-            <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="admin-scope-card-title">
-              <h2 id="admin-scope-card-title" className="text-base font-bold text-slate-900">
-                Quản trị hệ thống &amp; Phân quyền RBAC
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Vai trò Quản trị hệ thống tập trung quản lý tài khoản người dùng, phân vai trò và kiểm soát ma trận quyền hạn theo chuẩn tách bạch nhiệm vụ. Dữ liệu cư trú và nghiệp vụ thu phí thuộc phạm vi Ban quản trị và Kế toán.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {canManageUsers && (
-                  <Link to={ROUTES.users} className="btn btn-primary btn-sm no-underline">
-                    Mở Quản lý tài khoản
-                  </Link>
-                )}
-                {hasPermission('audit.read') && (
-                  <Link to={ROUTES.auditLogs} className="btn btn-secondary btn-sm no-underline">Nhật ký kiểm toán</Link>
-                )}
-              </div>
-            </section>
+            <AccountOverview stats={adminStats} loading={loading} />
           )}
 
           {buildingWide && isAuthorityOnly && (
@@ -632,54 +533,7 @@ export default function HomePage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <QuickActionsPanel links={quickLinks} />
-
-          <aside
-            className="flex flex-col gap-4 rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs"
-            aria-labelledby="account-scope-title"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="account-scope-title" className="text-base font-bold text-slate-900">
-                Tài khoản của bạn
-              </h2>
-              <StatusBadge tone="info">{ownHousehold ? 'Cư dân' : 'Nội bộ'}</StatusBadge>
-            </div>
-            <dl className="m-0 flex flex-col gap-3 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-slate-500">Vai trò</dt>
-                <dd className="m-0 font-semibold text-slate-900">{roleName}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-slate-500">Phạm vi</dt>
-                <dd className="m-0 font-semibold text-slate-900">
-                  {ownHousehold ? 'Hộ gia đình của bạn' : isAdminOnly ? 'Quản trị hệ thống' : 'Toàn chung cư'}
-                </dd>
-              </div>
-            </dl>
-            {ownHousehold && householdIds.length > 0 && (
-              <div>
-                <label htmlFor="dashboard-household" className="mb-1.5 block text-sm font-semibold">
-                  Hộ gia đình đang xem
-                </label>
-                <select
-                  id="dashboard-household"
-                  className="form-control block min-h-11 w-full"
-                  value={householdId}
-                  onChange={(event) => setSelectedHousehold(event.target.value)}
-                >
-                  {householdIds.map((id) => (
-                    <option key={id} value={id}>
-                      {isLoaded && loaded.mode === 'resident'
-                        ? formatHouseholdDisplayLabel(id, loaded.households, loaded.occupancies, loaded.apartments)
-                        : `Hộ ${id}`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </aside>
-        </div>
+        <QuickActionsPanel links={quickLinks} />
       </div>
     </div>
   )
