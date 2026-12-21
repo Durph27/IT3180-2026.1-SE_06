@@ -139,7 +139,7 @@ export function PendingResidenceChangesCard({
             {heading}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {isPending
+            {loading ? 'Đang tải hồ sơ…' : isPending
               ? totalCount > 0
                 ? `Có ${totalCount} yêu cầu tạm trú, tạm vắng hoặc chuyển hộ cần xem xét.`
                 : 'Không có hồ sơ biến động cư trú tồn đọng.'
@@ -195,8 +195,12 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
             Phiếu thu gần đây
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Tiền mặt: <strong className="text-slate-700 tabular-nums">{formatMoney(cashTotal || 0n)}</strong> · Chuyển khoản:{' '}
-            <strong className="text-slate-700 tabular-nums">{formatMoney(bankTransferTotal || 0n)}</strong>
+            {!loading && (
+              <>
+                Tiền mặt: <strong className="text-slate-700 tabular-nums">{formatMoney(cashTotal)}</strong> · Chuyển khoản:{' '}
+                <strong className="text-slate-700 tabular-nums">{formatMoney(bankTransferTotal)}</strong>
+              </>
+            )}
           </p>
         </div>
         <Link to={ROUTES.payments} className="text-xs font-semibold text-(--primary) no-underline hover:underline">
@@ -204,7 +208,7 @@ export function RecentPaymentsCard({ paymentSummary, maintenanceSummary, loading
         </Link>
       </div>
 
-      {showMaintenance && maintenanceSummary && (
+      {!loading && showMaintenance && maintenanceSummary && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
           <span className="text-slate-600">
             Quỹ bảo trì ({maintenanceSummary.fundCount} quỹ) · Đã ghi sổ thu:{' '}
@@ -261,7 +265,9 @@ export function ResidenceBreakdownCard({ summary, apartmentSummary, loading = fa
             Cơ cấu trạng thái lưu trú toàn chung cư
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Căn hộ đang có cư trú: <strong className="text-slate-800">{apartmentSummary.occupied}/{apartmentSummary.total}</strong> ({apartmentSummary.occupancyRate}%)
+            {!loading && (
+              <>Căn hộ đang có cư trú: <strong className="text-slate-800">{apartmentSummary.occupied}/{apartmentSummary.total}</strong></>
+            )}
           </p>
         </div>
         <Link to={ROUTES.residents} className="btn btn-primary btn-sm no-underline">
@@ -281,6 +287,14 @@ export function ResidenceBreakdownCard({ summary, apartmentSummary, loading = fa
               <span className="font-bold text-slate-900 tabular-nums">{residentRatio}%</span>
             </div>
             <progress className="overview-progress" max={100} value={residentRatio} aria-labelledby={labelId} />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex justify-between gap-2 text-xs font-semibold text-slate-700">
+              <span>Tỷ lệ lấp đầy căn hộ đang sử dụng</span>
+              <span>{apartmentSummary.occupancyRate}%</span>
+            </div>
+            <progress className="overview-progress" max={100} value={apartmentSummary.occupancyRate} aria-label="Tỷ lệ lấp đầy căn hộ đang sử dụng" />
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -307,7 +321,7 @@ export function ResidenceBreakdownCard({ summary, apartmentSummary, loading = fa
   )
 }
 
-export function ResidentHouseholdOverview({ residentSummary, loading = false, canReadInvoices = false }) {
+export function ResidentHouseholdOverview({ residentSummary, loading = false, canPay = false, showPayments = true }) {
   const { householdLabel, totalOutstanding, outstandingPeriods, recentPayments } = residentSummary || {}
 
   return (
@@ -318,16 +332,14 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
             Khoản thu &amp; Giao dịch — {householdLabel}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {totalOutstanding > 0n
+            {loading ? '' : totalOutstanding > 0n
               ? `Tổng công nợ chưa thanh toán: ${formatMoney(totalOutstanding)} (${outstandingPeriods.length} kỳ)`
               : 'Hộ gia đình đã hoàn thành toàn bộ nghĩa vụ phí đã phát hành.'}
           </p>
         </div>
-        {canReadInvoices && (
-          <Link to={ROUTES.billing} className="btn btn-primary btn-sm no-underline">
-            Xem khoản thu
-          </Link>
-        )}
+        <Link to={ROUTES.billing} className="btn btn-primary btn-sm no-underline">
+          Xem khoản thu
+        </Link>
       </div>
 
       {loading ? (
@@ -350,7 +362,7 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <strong className="font-bold text-amber-800 tabular-nums">{formatMoney(entry.amount)}</strong>
-                      {canReadInvoices && (
+                      {canPay && (
                         <Link
                           to={`${ROUTES.billing}?ky=${encodeURIComponent(entry.period.code)}&pay=1`}
                           className="btn btn-primary btn-sm no-underline"
@@ -366,26 +378,28 @@ export function ResidentHouseholdOverview({ residentSummary, loading = false, ca
             )}
           </div>
 
-          <div className="rounded-xl border border-solid border-slate-200 bg-slate-50/60 p-3.5">
-            <h3 className="m-0 text-sm font-bold text-slate-600">Thanh toán gần đây</h3>
-            {!recentPayments?.length ? (
-              <p className="mt-2 text-xs text-slate-500">Chưa phát sinh lịch sử nộp tiền.</p>
-            ) : (
-              <ul className="mt-2 space-y-2 p-0 list-none m-0">
-                {recentPayments.map((pay) => (
-                  <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span className="min-w-0 flex-1">
-                      <strong className="block truncate font-mono text-slate-900" title={pay.paymentNo}>
-                        {pay.paymentNo}
-                      </strong>
-                      <span className="block text-slate-500">{formatDateTime(pay.paidAt)}</span>
-                    </span>
-                    <strong className="font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {showPayments && (
+            <div className="rounded-xl border border-solid border-slate-200 bg-slate-50/60 p-3.5">
+              <h3 className="m-0 text-sm font-bold text-slate-600">Thanh toán gần đây</h3>
+              {!recentPayments?.length ? (
+                <p className="mt-2 text-xs text-slate-500">Chưa phát sinh lịch sử nộp tiền.</p>
+              ) : (
+                <ul className="mt-2 space-y-2 p-0 list-none m-0">
+                  {recentPayments.map((pay) => (
+                    <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate font-mono text-slate-900" title={pay.paymentNo}>
+                          {pay.paymentNo}
+                        </strong>
+                        <span className="block text-slate-500">{formatDateTime(pay.paidAt)}</span>
+                      </span>
+                      <strong className="font-bold text-emerald-700 tabular-nums">{formatMoney(toCents(pay.amount))}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>
