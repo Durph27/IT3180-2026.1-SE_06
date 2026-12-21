@@ -1,6 +1,7 @@
+import BlueMoonLogo from './BlueMoonLogo'
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { MoonLogoIcon, UserIcon, LockIcon, AlertTriangleIcon } from './Icons'
+import { UserIcon, LockIcon, AlertTriangleIcon } from './Icons'
 
 export default function LoginForm({ onRegister }) {
   const { login } = useAuth()
@@ -39,15 +40,7 @@ export default function LoginForm({ onRegister }) {
       {/* Form column; the informational showcase has no focusable content, so visual order is safe to swap. */}
       <div className="login-form-side">
         <div className="login-card-inner">
-          <div className="login-brand-header">
-            <div className="login-logo-badge">
-              <MoonLogoIcon size={24} />
-            </div>
-            <div>
-              <span className="login-brand-name">BlueMoon</span>
-              <span className="login-brand-tag">Quản lý căn hộ và thu phí</span>
-            </div>
-          </div>
+          <BlueMoonLogo />
 
           <div className="login-welcome-text">
             <h2>Đăng nhập tài khoản</h2>

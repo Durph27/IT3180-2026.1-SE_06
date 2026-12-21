@@ -1,3 +1,4 @@
+import BlueMoonLogo from './BlueMoonLogo'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
@@ -6,7 +7,7 @@ import { STAFF_ROLES } from '../utils/billingUtils'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
 import TicketFormModal from './tickets/TicketFormModal'
 import { dataCorrectionTitle } from '../utils/ticketValidation'
-import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BellIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BellIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, ReceiptIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -77,11 +78,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
         className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white duration-200 motion-reduce:transition-none lg:visible lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${isOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[transform,visibility]'}`}
       >
         <Link to={ROUTES.overview} onClick={onNavigate} className="flex min-h-16 w-full items-center gap-3 border-0 border-b border-solid border-slate-200 bg-transparent px-5 text-left no-underline" aria-label="BlueMoon – về trang tổng quan">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--primary) text-white"><MoonLogoIcon size={20} /></span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-lg leading-tight font-extrabold tracking-tight text-slate-900">BlueMoon</span>
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Fee Management</span>
-          </span>
+          <BlueMoonLogo compact />
         </Link>
 
         <nav ref={navRef} className="flex flex-1 flex-col gap-6 overflow-y-auto p-3" aria-label="Điều hướng chính">

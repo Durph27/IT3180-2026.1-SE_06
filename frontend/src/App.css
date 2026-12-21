@@ -403,39 +403,29 @@ h1, h2, h3, h4, p {
   max-width: 380px;
 }
 
-.login-brand-header {
-  display: flex;
+.bluemoon-logo {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 28px;
+  gap: 0.34em;
+  color: #0b1733;
+  font: 800 1.7rem/1 var(--font-family);
+  letter-spacing: -0.045em;
 }
 
-.login-logo-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.3);
+.bluemoon-logo > span {
+  width: 1.65em;
+  aspect-ratio: 1;
+  background: url('/favicon.svg') center / contain no-repeat;
 }
 
-.login-brand-name {
-  display: block;
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--slate-900);
+.bluemoon-logo.compact { font-size: 1.32rem; }
+.bluemoon-logo.monochrome { color: inherit; }
+.bluemoon-logo.monochrome > span {
+  background: currentColor;
+  mask: url('/favicon.svg') center / contain no-repeat;
 }
 
-.login-brand-tag {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--slate-500);
-}
+.login-card-inner > .bluemoon-logo { margin-bottom: 28px; }
 
 .login-welcome-text h2 {
   font-size: 1.55rem;

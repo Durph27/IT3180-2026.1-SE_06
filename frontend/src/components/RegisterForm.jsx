@@ -1,7 +1,7 @@
+import BlueMoonLogo from './BlueMoonLogo'
 import { useState } from 'react'
 import { registerApi } from '../api/auth'
 import { apiErrorMessage } from '../api/errors'
-import { MoonLogoIcon } from './Icons'
 import { registrationError } from './personOptions'
 
 const EMPTY = { identityNo: '', phone: '', password: '', confirmPassword: '' }
@@ -42,13 +42,7 @@ export default function RegisterForm({ onBackToLogin }) {
     <div className="login-split-wrapper register-wrapper max-w-[480px]!">
       <div className="login-form-side">
         <div className="login-card-inner">
-          <div className="login-brand-header">
-            <div className="login-logo-badge"><MoonLogoIcon size={24} /></div>
-            <div>
-              <span className="login-brand-name">BlueMoon</span>
-              <span className="login-brand-tag">Quản lý thu phí chung cư</span>
-            </div>
-          </div>
+          <BlueMoonLogo />
 
           {createdFor ? (
             <>
