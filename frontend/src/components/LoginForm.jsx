@@ -1,7 +1,8 @@
-import BlueMoonLogo from './BlueMoonLogo'
 import { useState } from 'react'
+import BlueMoonLogo from './BlueMoonLogo'
+import PasswordToggle from './PasswordToggle'
 import { useAuth } from '../hooks/useAuth'
-import { UserIcon, LockIcon, AlertTriangleIcon } from './Icons'
+import { UserIcon, LockIcon, AlertTriangleIcon, ArrowRightIcon } from './Icons'
 
 export default function LoginForm({ onRegister }) {
   const { login } = useAuth()
@@ -36,15 +37,20 @@ export default function LoginForm({ onRegister }) {
   }
 
   return (
-    <div className="login-split-wrapper min-[901px]:flex-row-reverse">
-      {/* Form column; the informational showcase has no focusable content, so visual order is safe to swap. */}
+    <main className="login-split-wrapper">
+      <div className="login-showcase-side">
+        <div>
+          <h2>Chung cư BlueMoon</h2>
+          <p>Quản lý căn hộ và thu phí</p>
+        </div>
+      </div>
       <div className="login-form-side">
         <div className="login-card-inner">
           <BlueMoonLogo />
 
           <div className="login-welcome-text">
-            <h2>Đăng nhập tài khoản</h2>
-            <p>Cư dân đăng nhập bằng số CCCD. Ban quản trị dùng tên đăng nhập được cấp.</p>
+            <h1>Đăng nhập tài khoản</h1>
+            <p>Cư dân đăng nhập bằng số CCCD. Các tài khoản khác dùng tên đăng nhập được cấp.</p>
           </div>
 
           {errorMessage && (
@@ -54,12 +60,12 @@ export default function LoginForm({ onRegister }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="modern-form" noValidate={false}>
+          <form onSubmit={handleSubmit} className="modern-form" aria-busy={loading} onChange={() => setErrorMessage('')}>
             <div className="form-group">
               <label htmlFor="login-username">Tên đăng nhập hoặc số CCCD</label>
               <div className="input-with-icon">
                 <span className="input-icon">
-                  <UserIcon size={16} />
+                  <UserIcon size={18} />
                 </span>
                 <input
                   id="login-username"
@@ -84,7 +90,7 @@ export default function LoginForm({ onRegister }) {
               <label htmlFor="login-password">Mật khẩu</label>
               <div className="input-with-icon">
                 <span className="input-icon">
-                  <LockIcon size={16} />
+                  <LockIcon size={18} />
                 </span>
                 <input
                   id="login-password"
@@ -99,16 +105,7 @@ export default function LoginForm({ onRegister }) {
                   enterKeyHint="done"
                   required
                 />
-                <button
-                  type="button"
-                  className="btn-toggle-password"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-pressed={showPassword}
-                  aria-controls="login-password"
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                >
-                  {showPassword ? 'Ẩn' : 'Hiện'}
-                </button>
+                <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} controls="login-password" />
               </div>
             </div>
 
@@ -123,7 +120,7 @@ export default function LoginForm({ onRegister }) {
                   <span>Đang xác thực…</span>
                 </>
               ) : (
-                'Đăng nhập'
+                <>Đăng nhập <ArrowRightIcon /></>
               )}
             </button>
 
@@ -131,16 +128,6 @@ export default function LoginForm({ onRegister }) {
           </form>
         </div>
       </div>
-
-      <div className="login-showcase-side">
-        <div className="showcase-content">
-          <h2 className="showcase-title">Thông tin rõ ràng. Quản lý thuận tiện.</h2>
-          <p className="showcase-desc">
-            Không gian làm việc của ban quản lý và cư dân: tra cứu hồ sơ căn hộ, theo dõi khoản thu và biểu phí trong phạm vi được cấp quyền.
-          </p>
-          <p className="showcase-desc">Hệ thống quản lý nội bộ BlueMoon</p>
-        </div>
-      </div>
-    </div>
+    </main>
   )
 }

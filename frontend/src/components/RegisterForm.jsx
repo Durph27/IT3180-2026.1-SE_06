@@ -1,5 +1,6 @@
-import BlueMoonLogo from './BlueMoonLogo'
 import { useState } from 'react'
+import BlueMoonLogo from './BlueMoonLogo'
+import PasswordToggle from './PasswordToggle'
 import { registerApi } from '../api/auth'
 import { apiErrorMessage } from '../api/errors'
 import { registrationError } from './personOptions'
@@ -16,6 +17,7 @@ export default function RegisterForm({ onBackToLogin }) {
   const [createdFor, setCreatedFor] = useState('')
   const update = (event) => {
     const { name, value } = event.target
+    setError('')
     setForm((current) => ({ ...current, [name]: DIGITS_ONLY.has(name) ? value.replace(/\D/g, '') : value }))
   }
 
@@ -39,7 +41,7 @@ export default function RegisterForm({ onBackToLogin }) {
   const passwordType = showPassword ? 'text' : 'password'
 
   return (
-    <div className="login-split-wrapper register-wrapper max-w-[480px]!">
+    <div className="login-split-wrapper register-wrapper">
       <div className="login-form-side">
         <div className="login-card-inner">
           <BlueMoonLogo />
@@ -56,7 +58,7 @@ export default function RegisterForm({ onBackToLogin }) {
             <>
               <div className="login-welcome-text">
                 <h2>Tạo tài khoản cư dân</h2>
-                <p>Hồ sơ cư dân đã được Ban quản trị lưu sẵn. Nhập số CCCD và số điện thoại trong hồ sơ, rồi đặt mật khẩu. Số CCCD sẽ là tên đăng nhập.</p>
+                <p>Dùng số CCCD và số điện thoại đã đăng ký với Ban quản trị. Số CCCD sẽ là tên đăng nhập.</p>
               </div>
               {error && <div className="alert alert-error" role="alert"><div>{error}</div></div>}
               <form onSubmit={submit} className="modern-form" aria-busy={saving}>
@@ -84,12 +86,7 @@ export default function RegisterForm({ onBackToLogin }) {
                       id="register-password" name="password" type={passwordType} className="form-control input-has-toggle" value={form.password} onChange={update} disabled={saving} required
                       minLength={12} maxLength={128} autoComplete="new-password" aria-describedby="register-password-hint"
                     />
-                    <button
-                      type="button" className="btn-toggle-password" onClick={() => setShowPassword((value) => !value)}
-                      aria-pressed={showPassword} aria-controls="register-password register-confirmPassword" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    >
-                      {showPassword ? 'Ẩn' : 'Hiện'}
-                    </button>
+                    <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} controls="register-password register-confirmPassword" />
                   </div>
                   <span id="register-password-hint" className="field-hint">Ít nhất 12 ký tự.</span>
                 </div>
