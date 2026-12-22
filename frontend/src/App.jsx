@@ -120,7 +120,8 @@ function Workspace({ onLogout }) {
   const { hasRole, hasPermission } = useAuth()
   const notices = useNoticeSummary(hasRole('RESIDENT') && hasPermission('notice.read'))
   // Residents call the bills page "Khoản thu"; for staff it is "Thu phí".
-  const residentBilling = pageKey === ROUTES.billing && !STAFF_ROLES.some((role) => hasRole(role))
+  const isStaff = STAFF_ROLES.some((role) => hasRole(role))
+  const residentBilling = pageKey === ROUTES.billing && !isStaff
   const title = residentBilling ? 'Khoản thu' : PAGE_TITLES[pageKey] ?? 'Không tìm thấy trang'
   const goToOverview = () => navigate(ROUTES.overview)
   const closeNav = useCallback(() => {
@@ -176,7 +177,7 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.fixedFees} element={<Navigate to={ROUTES.billing} replace />} />
               <Route path={ROUTES.users} element={<UserManagement onBack={goToOverview} />} />
               <Route path={ROUTES.auditLogs} element={<AuditLogsPage onBack={goToOverview} />} />
-              <Route path={ROUTES.residents} element={<ResidentManagement />} />
+              <Route path={ROUTES.residents} element={hasRole('RESIDENT') && !isStaff ? <Navigate to={ROUTES.family} replace /> : <ResidentManagement />} />
               <Route path={ROUTES.family} element={<FamilyPage onBack={goToOverview} />} />
               <Route path={ROUTES.residenceChanges} element={<ResidenceChangeManagement onBack={goToOverview} />} />
               <Route path={ROUTES.vehicles} element={<VehicleManagement onBack={goToOverview} />} />

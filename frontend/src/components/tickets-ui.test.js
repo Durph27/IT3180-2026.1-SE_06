@@ -254,8 +254,32 @@ test('FamilyPage shows the apartment and members without a report button per per
   assert.match(text, /12\/05\/1980/)
   assert.match(text, /Thường trú/)
   assert.match(text, /Tạm trú đến 30\/06\/2099/)
+  assert.match(text, /Từ 01\/03\/2024/)
+  assert.match(text, /••••••••••••/)
+  assert.equal(document.querySelector('[aria-label="Chọn hộ gia đình"]'), null)
+  await click(button('Lịch sử cư trú'))
+  assert.match(document.body.textContent, /Lịch sử cư trú: Nguyễn Văn An/)
   assert.equal(button('Báo sai'), undefined)
   assert.match(text, /Bấm Báo sai sót ở cuối thanh điều hướng/)
+})
+
+test('switching household clears previous members and head actions', async () => {
+  mockApi((config) => {
+    if (config.url === '/households/hh-2') return makeResponse(config, { id: 'hh-2', code: 'HK-2' })
+    if (config.url === '/households/hh-2/members') return makeResponse(config, page([]))
+    return familyApi(config)
+  })
+  await mount(h(FamilyPage), makeAuth({ householdIds: ['hh-1', 'hh-2'] }))
+  assert.ok(button('Thêm nhân khẩu'))
+  const select = document.querySelector('[aria-label="Chọn hộ gia đình"]')
+  await act(async () => {
+    select.value = 'hh-2'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await settle()
+  assert.match(document.body.textContent, /Chưa có nhân khẩu đang cư trú/)
+  assert.doesNotMatch(document.body.textContent, /Nguyễn Văn An|HK-00231/)
+  assert.equal(button('Thêm nhân khẩu'), undefined)
 })
 
 test('the sidebar "Báo sai sót" opens a data-correction form for residents only', async () => {

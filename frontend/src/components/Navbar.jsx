@@ -33,7 +33,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canReadResidenceChanges = [undefined, ...householdIds].some((householdId) => hasPermission('residence-change.read', { householdId }))
   const canReadBilling = [undefined, ...householdIds].some((householdId) => hasPermission('invoice.read', { householdId }) && hasPermission('billing-period.read', { householdId }))
   const canReadPayments = [undefined, ...householdIds].some((householdId) => hasPermission('payment.read', { householdId }))
-  const showFamily = hasRole('RESIDENT') && hasPermission('household.read', { householdId: householdIds[0] })
+  const showFamily = hasRole('RESIDENT') && householdIds.some((householdId) => hasPermission('household.read', { householdId }))
   const showTickets = hasRole('RESIDENT')
     ? householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
     : hasPermission('ticket.handle') && hasPermission('ticket.read')
@@ -90,7 +90,8 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
             <div className="flex flex-col gap-1">
               <NavItem to={ROUTES.overview} label="Tổng quan" icon={BuildingIcon} {...itemProps} />
               {canViewApartments && <NavItem to={ROUTES.apartments} label="Căn hộ" icon={ApartmentIcon} {...itemProps} />}
-              {canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
+              {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
+              {isStaff && canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
               {canReadResidenceChanges && <NavItem to={ROUTES.residenceChanges} label="Tạm trú, tạm vắng" icon={CalendarIcon} {...itemProps} />}
               {canViewVehicles && <NavItem to={ROUTES.vehicles} label="Phương tiện" icon={CarIcon} {...itemProps} />}
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Thu phí' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
@@ -98,7 +99,6 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canViewUtilities && <NavItem to={ROUTES.utilities} label="Thu hộ" icon={ZapIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
-              {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
               {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
             </div>
           </div>
