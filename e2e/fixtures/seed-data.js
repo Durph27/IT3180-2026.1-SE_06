@@ -34,7 +34,7 @@ export function ensureSampleFiles() {
 }
 
 async function ensureUser(adminApi, roleIdByCode, account) {
-  const existing = await adminApi.fetchAllItems('/users', { search: account.username })
+  const existing = await adminApi.fetchAllItems('/users', { username: account.username })
   let user = existing.find((u) => (u.username || '').toLowerCase() === account.username.toLowerCase())
 
   if (!user) {
