@@ -116,6 +116,8 @@ for (const role of Object.keys(ROLE_PERMISSIONS)) {
       }
     }
     if (role === 'RESIDENT') {
+      assert.doesNotMatch(navbar, /Nhân khẩu/)
+      assert.match(navbar, /Hộ gia đình/)
       assert.match(dashboard, /Khoản thu của hộ/)
       assert.match(dashboard, /Lịch sử nộp tiền/)
       assert.match(dashboard, /Tạm trú, tạm vắng/)

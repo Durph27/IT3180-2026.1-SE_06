@@ -946,6 +946,11 @@ h1, h2, h3, h4, p {
   background-color: #f8fafc;
 }
 
+@container (min-width: 681px) and (max-width: 960px) {
+  .family-table th, .family-table td { padding-inline: 10px; }
+  .family-table .resident-head { margin-left: 0; white-space: nowrap; }
+}
+
 /* Modern Web Guidance: Stacked card mobile view via @container query */
 @container (max-width: 680px) {
   .modern-table thead {
