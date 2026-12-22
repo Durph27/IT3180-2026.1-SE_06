@@ -65,6 +65,30 @@ class FiveRoleMigrationTests {
             assertThat(granted).containsExactlyInAnyOrder("user.read", "user.write", "user.manage");
         }
     }
+    @Test void existingNoticeGrantsMoveToManagerOnUpgrade() throws Exception {
+        String url = "jdbc:h2:mem:notice_upgrade;MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
+        try (var connection = DriverManager.getConnection(url, "sa", "")) {
+            var source = new SingleConnectionDataSource(connection, true);
+            Flyway.configure().dataSource(source).target("14").load().migrate();
+            var db = new org.springframework.jdbc.core.JdbcTemplate(source);
+            for (String role : java.util.List.of("ADMIN", "MANAGER"))
+                db.update("INSERT INTO app_role VALUES (?, ?, ?)", java.util.UUID.randomUUID(), role, role);
+            for (String code : java.util.List.of("notice.write", "notice.delivery.read", "audit.read"))
+                db.update("INSERT INTO app_permission VALUES (?, ?, ?)", java.util.UUID.randomUUID(), code, code);
+            db.update("""
+                INSERT INTO role_permission SELECT r.id, p.id FROM app_role r CROSS JOIN app_permission p
+                WHERE r.code = 'ADMIN' OR (r.code = 'MANAGER' AND p.code = 'notice.delivery.read')
+                """);
+
+            Flyway.configure().dataSource(source).target("15").load().migrate();
+            var grants = db.queryForList("""
+                SELECT r.code || ':' || p.code FROM role_permission rp
+                JOIN app_role r ON r.id = rp.role_id JOIN app_permission p ON p.id = rp.permission_id
+                """, String.class);
+            assertThat(grants).containsExactlyInAnyOrder("ADMIN:audit.read", "MANAGER:notice.write", "MANAGER:notice.delivery.read");
+        }
+    }
+
     @Test void legacyRoleStopsUpgradeWithoutDeletingItsPermissionGrants() throws Exception {
         String url="jdbc:h2:mem:legacy_roles;MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
         Flyway.configure().dataSource(url,"sa","").target("2").load().migrate();

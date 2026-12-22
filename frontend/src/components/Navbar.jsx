@@ -45,7 +45,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canViewVoluntary = isStaff && hasPermission('campaign.read')
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
-  const showHistory = hasRole('ADMIN') && hasPermission('notice.delivery.read')
+  const showHistory = hasRole('MANAGER') && hasPermission('notice.delivery.read')
   const canManageUsers = hasPermission('user.read')
   const canReadAudit = hasPermission('audit.read')
   const reportHouseholds = hasRole('RESIDENT') ? householdIds.filter((householdId) => hasPermission('ticket.write', { householdId })) : []
