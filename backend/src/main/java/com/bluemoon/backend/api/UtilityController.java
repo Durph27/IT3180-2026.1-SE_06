@@ -108,6 +108,13 @@ public class UtilityController {
             HttpServletRequest request) {
         return api.execute("PATCH /reconciliations/{id}/items/{itemId}", path, query, body, request);
     }
+    @RequestMapping(value = "/reconciliations/{id}/remit-collected", method = RequestMethod.POST)
+    public ResponseEntity<?> post_reconciliations_by_id_remit_collected(@PathVariable Map<String, String> path,
+            @RequestParam Map<String, String> query, @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request) {
+        return api.execute("POST /reconciliations/{id}/remit-collected", path, query, body, request);
+    }
+
     @RequestMapping(value = "/reconciliations/{id}/confirm", method = RequestMethod.POST)
     public ResponseEntity<?> post_reconciliations_by_id_confirm(@PathVariable Map<String, String> path,
             @RequestParam Map<String, String> query, @RequestBody(required = false) Map<String, Object> body,

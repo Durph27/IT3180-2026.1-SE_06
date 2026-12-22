@@ -214,15 +214,13 @@ export function periodCodeForMonth(yyyyMm) {
   return `KY-${yyyyMm}`
 }
 
-// The snapshot is the day the bills are computed, kept inside the month, so a bill never claims
-// to count people or vehicles on a date whose data did not exist yet. The due date is the 10th
-// of the next month because the backend requires dueDate >= endDate.
-export function periodDefaultsForMonth(yyyyMm, today = todayInVietnam()) {
+// The due date is the 10th of the next month because the backend requires dueDate >= endDate.
+export function periodDefaultsForMonth(yyyyMm) {
   const [year, month] = yyyyMm.split('-').map(Number)
   const startDate = `${yyyyMm}-01`
   const endDate = `${yyyyMm}-${pad2(new Date(Date.UTC(year, month, 0)).getUTCDate())}`
-  const snapshotDate = today < startDate ? startDate : today > endDate ? endDate : today
-  return { code: periodCodeForMonth(yyyyMm), startDate, endDate, snapshotDate, dueDate: `${addMonths(yyyyMm, 1)}-10` }
+  // Who lives where, how many people and vehicles, and which price applies: all as of the 1st.
+  return { code: periodCodeForMonth(yyyyMm), startDate, endDate, snapshotDate: startDate, dueDate: `${addMonths(yyyyMm, 1)}-10` }
 }
 
 export function periodMonth(period) {

@@ -187,7 +187,7 @@ export default function VehicleFormModal({ vehicle = null, vehicles = [], househ
               <span>
                 {editing
                   ? 'Xe đã được tính phí thì không đổi được loại xe; hãy cho xe ngừng gửi rồi đăng ký lại. Phiếu báo phí đã lập vẫn giữ biển số cũ.'
-                  : 'Xe được tính phí gửi xe ở mọi đợt thu có ngày chốt nằm trong thời gian gửi.'}
+                  : 'Xe được tính phí gửi xe ở mọi tháng mà ngày 01 nằm trong thời gian gửi.'}
               </span>
             </p>
           </div>

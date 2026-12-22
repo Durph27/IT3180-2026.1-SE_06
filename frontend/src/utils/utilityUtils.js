@@ -120,11 +120,40 @@ export function parseBillAmount(text) {
 // ---- Checking rows before upload ----
 
 /**
- * Checks each row against the chosen provider's customer codes and the period's existing bills.
- * status: 'ok' (will be imported), 'duplicate' (already imported with the same amount, skipped)
- * or 'error' with one or more messages. The server checks again; this only saves a round trip.
+ * Who a customer code bills on the snapshot date. Codes follow the apartment: a code last used by a
+ * household that has since left is linked to whoever lives in that apartment now. A code never seen
+ * before waits for the accountant to pick the apartment (`choices`, keyed by customerKey).
+ * Returns { subscription } for a code in use, { link } for a new link to create, or { error }/{ pick }.
  */
-export function buildImportPreview(rows, { subscriptions = [], providerId, period, existingBills = [], placeOf = () => '', providers = [] }) {
+function resolveCode(code, { candidates, at, occupancies, choices, placeOfOccupancy, apartmentCode }) {
+  const inUse = candidates.find((candidate) => activeOn(candidate, at))
+  if (inUse) return { subscription: inUse }
+  const occupancyById = new Map(occupancies.map((row) => [row.id, row]))
+  const livingIn = (apartmentId) => occupancies.find((row) => row.apartmentId === apartmentId && activeOn(row, at))
+  if (candidates.length > 0) {
+    const latest = [...candidates].sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]
+    const apartmentId = occupancyById.get(latest.occupancyId)?.apartmentId
+    const current = apartmentId && livingIn(apartmentId)
+    if (!current) return { error: `Căn ${apartmentCode(apartmentId) ?? 'của mã'} ${code} không có hộ ở vào ngày ${formatDateVn(at)}.` }
+    const validFrom = latest.validTo && latest.validTo > current.validFrom ? latest.validTo : current.validFrom
+    if (!latest.validTo || validFrom > at) return { error: `Mã khách hàng ${code} không hiệu lực vào ngày ${formatDateVn(at)}.` }
+    return { link: { occupancyId: current.id, validFrom, place: placeOfOccupancy(current.id), moved: latest.occupancyId !== current.id } }
+  }
+  const chosen = occupancyById.get(choices.get(customerKey(code)))
+  if (!chosen) return { pick: true }
+  return { link: { occupancyId: chosen.id, validFrom: chosen.validFrom, place: placeOfOccupancy(chosen.id), moved: false } }
+}
+
+/**
+ * Checks each row against the chosen provider's customer codes and the period's existing bills.
+ * status: 'ok' (will be imported), 'duplicate' (already imported with the same amount, skipped),
+ * 'pick' (a new code: choose its apartment) or 'error' with one or more messages. A row with `link`
+ * creates its customer code just before the import. The server checks again.
+ */
+export function buildImportPreview(rows, {
+  subscriptions = [], providerId, period, existingBills = [], placeOf = () => '', providers = [],
+  occupancies = [], choices = new Map(), placeOfOccupancy = () => '', apartmentCode = () => null,
+}) {
   const at = period?.snapshotDate
   const byCode = new Map()
   const elsewhere = new Map()
@@ -138,36 +167,55 @@ export function buildImportPreview(rows, { subscriptions = [], providerId, perio
   const firstLine = new Map()
   return rows.map((row) => {
     const errors = []
-    const result = { ...row, amount: null, subscriptionId: null, place: '', status: 'ok', errors }
-    const candidates = byCode.get(customerKey(row.customerCode)) ?? []
-    const subscription = candidates.find((candidate) => at && activeOn(candidate, at))
+    const result = { ...row, amount: null, subscriptionId: null, link: null, place: '', status: 'ok', errors }
+    const key = customerKey(row.customerCode)
+    const candidates = byCode.get(key) ?? []
+    let pick = false
     if (!row.customerCode) errors.push('Thiếu mã khách hàng.')
-    else if (candidates.length === 0 && elsewhere.has(customerKey(row.customerCode))) {
-      errors.push(`Mã khách hàng ${row.customerCode} thuộc ${providerName(elsewhere.get(customerKey(row.customerCode)))}; hãy chọn đúng nhà cung cấp.`)
-    } else if (candidates.length === 0) errors.push(`Mã khách hàng ${row.customerCode} chưa được gắn với căn hộ nào.`)
-    else if (!subscription) errors.push(`Mã khách hàng ${row.customerCode} không hiệu lực tại ngày chốt ${formatDateVn(at)}.`)
-    else {
-      result.subscriptionId = subscription.id
-      result.place = placeOf(subscription)
+    else if (candidates.length === 0 && elsewhere.has(key)) {
+      errors.push(`Mã khách hàng ${row.customerCode} thuộc ${providerName(elsewhere.get(key))}; hãy chọn đúng nhà cung cấp.`)
+    } else if (at) {
+      const resolved = resolveCode(row.customerCode, { candidates, at, occupancies, choices, placeOfOccupancy, apartmentCode })
+      if (resolved.error) errors.push(resolved.error)
+      else if (resolved.pick) pick = true
+      else if (resolved.subscription) {
+        result.subscriptionId = resolved.subscription.id
+        result.place = placeOf(resolved.subscription)
+      } else {
+        result.link = resolved.link
+        result.place = resolved.link.place
+      }
     }
     if (!row.billNo) errors.push('Thiếu số hóa đơn.')
     else if (row.billNo.length > BILL_NO_MAX) errors.push(`Số hóa đơn dài quá ${BILL_NO_MAX} ký tự.`)
     result.amount = parseBillAmount(row.amountText)
     if (!row.amountText) errors.push('Thiếu số tiền.')
     else if (!result.amount) errors.push(`Số tiền "${row.amountText}" không hợp lệ; nhập số đồng nguyên, ví dụ 452300 hoặc 452.300.`)
-    if (result.subscriptionId && row.billNo) {
-      const identity = `${result.subscriptionId}|${row.billNo}`
+    const owner = result.subscriptionId ?? (result.link ? `moi:${key}` : null)
+    if (owner && row.billNo) {
+      const identity = `${owner}|${row.billNo}`
       if (firstLine.has(identity)) errors.push(`Trùng hóa đơn ở dòng ${firstLine.get(identity)}.`)
       else firstLine.set(identity, row.line)
-      const old = existing.get(identity)
+      const old = result.subscriptionId ? existing.get(identity) : null
       if (old && result.amount && errors.length === 0) {
         if (toCents(old.amount) === toCents(result.amount)) result.status = 'duplicate'
         else errors.push(`Hóa đơn này đã được nhập với số tiền ${formatMoney(toCents(old.amount))}.`)
       }
     }
     if (errors.length > 0) result.status = 'error'
+    else if (pick) result.status = 'pick'
     return result
   })
+}
+
+/** The customer codes to create before importing: one per new code. */
+export function linksToCreate(preview) {
+  const links = new Map()
+  for (const row of preview) {
+    const key = customerKey(row.customerCode)
+    if (row.status === 'ok' && row.link && !links.has(key)) links.set(key, { customerCode: row.customerCode, ...row.link })
+  }
+  return [...links.values()]
 }
 
 export function summarizePreview(preview) {
@@ -178,14 +226,15 @@ export function summarizePreview(preview) {
     ready: ready.length,
     duplicates: count('duplicate'),
     errors: count('error'),
+    toPick: new Set(preview.filter((row) => row.status === 'pick').map((row) => customerKey(row.customerCode))).size,
     amount: ready.reduce((sum, row) => sum + toCents(row.amount), 0n),
   }
 }
 
 /** The request body: only rows that are new; duplicates are already stored. */
-export function importPayload(preview, periodId) {
+export function importPayload(preview, periodId, linked = new Map()) {
   return preview.filter((row) => row.status === 'ok').map((row) => ({
-    subscriptionId: row.subscriptionId, periodId, providerBillNo: row.billNo, amount: row.amount,
+    subscriptionId: row.subscriptionId ?? linked.get(customerKey(row.customerCode)), periodId, providerBillNo: row.billNo, amount: row.amount,
   }))
 }
 

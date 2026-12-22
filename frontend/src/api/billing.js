@@ -29,11 +29,15 @@ export async function createBillingPeriodApi(payload, signal) {
   return data
 }
 
-// Once invoices exist the backend accepts only dueDate and snapshotDate; moving the snapshot
-// clears the rate-priced lines so the next generation recomputes them.
+// Once invoices exist the backend accepts only dueDate and snapshotDate.
 export async function updateBillingPeriodApi(periodId, changes, signal) {
   const { data } = await api.patch(`/billing-periods/${periodId}`, changes, { signal })
   return data
+}
+
+// Only a draft can go; its draft bills, maintenance rounds and imported utility bills go with it.
+export async function deleteBillingPeriodApi(periodId, signal) {
+  await api.delete(`/billing-periods/${periodId}`, { signal })
 }
 
 export async function closeBillingPeriodApi(periodId, signal) {

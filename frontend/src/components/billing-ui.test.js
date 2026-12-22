@@ -40,9 +40,9 @@ const navProps = {}
 test('billing tab follows invoice access and household scope', () => {
   const accountant = render(auth('ACCOUNTANT'), Navbar, navProps)
   // Staff get one "Thu phí" page for the whole month (price list and extras are its steps);
-  // funds and campaigns have their own page. Residents keep one "Khoản thu".
+  // voluntary campaigns have their own page. Residents keep one "Khoản thu".
   assert.match(accountant, /href="\/khoan-thu"[^>]*>.*?Thu phí/)
-  assert.match(accountant, /href="\/quy-va-dong-gop"[^>]*>.*?Quỹ &amp; đóng góp/)
+  assert.match(accountant, /href="\/quy-tu-nguyen"[^>]*>.*?Quỹ tự nguyện/)
   assert.doesNotMatch(accountant, /Khoản thu|Biểu phí|Phí định kỳ|Phí phát sinh|href="\/phi-dinh-ky"/)
   assert.doesNotMatch(render(auth('RESIDENT'), Navbar, navProps), /Phí định kỳ|Đợt thu|Thu phí/)
   assert.match(render(auth('RESIDENT'), Navbar, navProps), /Khoản thu/)

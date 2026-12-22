@@ -6,7 +6,7 @@ import { STAFF_ROLES } from '../utils/billingUtils'
 import { placeOptionLabel, useHouseholdPlaces } from '../hooks/useHouseholdPlaces'
 import TicketFormModal from './tickets/TicketFormModal'
 import { dataCorrectionTitle } from '../utils/ticketValidation'
-import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BellIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ShieldCheckIcon, UsersIcon, WalletIcon, ZapIcon } from './Icons'
+import { AlertCircleIcon, ApartmentIcon, BarChartIcon, BellIcon, BuildingIcon, CalendarIcon, CarIcon, ClockIcon, CreditCardIcon, HomeIcon, MessageSquareIcon, MoonLogoIcon, ReceiptIcon, ShieldCheckIcon, UsersIcon, WalletIcon } from './Icons'
 
 const GROUP_LABEL = 'mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500'
 
@@ -41,11 +41,8 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   // Building-wide only: residents see their own vehicles on "Hộ gia đình".
   const canViewVehicles = hasPermission('vehicle.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
-  // Maintenance rounds and voluntary campaigns: money collected per round, not every month.
-  const canViewAdhoc = isStaff
-    && (hasPermission('maintenance-fund.read') || hasPermission('maintenance-round.read') || hasPermission('campaign.read'))
-  // Pass-through utilities are building-wide: a resident sees their bills as lines of their own invoices.
-  const canViewUtilities = isStaff && hasPermission('provider.read')
+  // Voluntary campaigns; the maintenance fund is part of "Thu phí".
+  const canViewVoluntary = isStaff && hasPermission('campaign.read')
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
   const showHistory = hasRole('ADMIN') && hasPermission('notice.delivery.read')
@@ -95,8 +92,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
               {canReadResidenceChanges && <NavItem to={ROUTES.residenceChanges} label="Tạm trú, tạm vắng" icon={CalendarIcon} {...itemProps} />}
               {canViewVehicles && <NavItem to={ROUTES.vehicles} label="Phương tiện" icon={CarIcon} {...itemProps} />}
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Thu phí' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
-              {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Quỹ & đóng góp" icon={WalletIcon} {...itemProps} />}
-              {canViewUtilities && <NavItem to={ROUTES.utilities} label="Thu hộ" icon={ZapIcon} {...itemProps} />}
+              {canViewVoluntary && <NavItem to={ROUTES.voluntaryFunds} label="Quỹ tự nguyện" icon={WalletIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
               {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
