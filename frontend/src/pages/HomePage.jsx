@@ -80,6 +80,7 @@ export default function HomePage() {
   const canViewPayments = hasPermission('payment.read', scope)
   const canRecordPayment = buildingWide && hasPermission('payment.record')
   const canViewMaintenance = buildingWide && hasPermission('maintenance-fund.read')
+  const canViewVoluntary = buildingWide && hasPermission('campaign.read')
   const canManageUsers = buildingWide && hasPermission('user.read')
   const canReadRoles = buildingWide && hasPermission('role.read')
 
@@ -311,7 +312,7 @@ export default function HomePage() {
         description: ownHousehold
           ? 'Xem phiếu báo phí và công nợ từng tháng.'
           : canGenerateInvoices
-            ? 'Lập đợt thu theo 4 bước: đợt thu, phí định kỳ, khoản phát sinh, phiếu báo phí.'
+            ? 'Lập đợt thu: phí định kỳ, bảo trì, điện nước, phiếu báo phí.'
             : 'Theo dõi phiếu báo phí từng tháng.',
       })
     }
@@ -337,14 +338,12 @@ export default function HomePage() {
           : 'Theo dõi tổng thu, nợ đọng và đóng góp tự nguyện.',
       })
     }
-    if (canViewMaintenance) {
+    if (canViewVoluntary) {
       links.push({
         key: 'maintenanceFunds',
-        to: ROUTES.adhocFees,
-        title: 'Quỹ & đóng góp',
-        description: hasPermission('maintenance-fund.write')
-          ? 'Quỹ bảo trì, khoản chi, đóng góp tự nguyện và đối chiếu quỹ.'
-          : 'Theo dõi quỹ bảo trì và các đợt đóng góp tự nguyện.',
+        to: ROUTES.voluntaryFunds,
+        title: 'Quỹ tự nguyện',
+        description: 'Các cuộc vận động đóng góp tự nguyện.',
       })
     }
     if (ownHousehold && householdId && canViewHouseholds) {
@@ -380,7 +379,7 @@ export default function HomePage() {
     canGenerateInvoices,
     canViewPayments,
     canRecordPayment,
-    canViewMaintenance,
+    canViewVoluntary,
     canManageUsers,
     hasPermission,
   ])

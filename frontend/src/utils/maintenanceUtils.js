@@ -155,8 +155,10 @@ export function isDraftPeriod(period) {
 
 export function isPeriodCompatibleWithFund(period, fund) {
   if (!period) return false
-  if (!fund?.openingDate || !period.snapshotDate) return true
-  return period.snapshotDate >= fund.openingDate
+  // A fund opened during the month can collect that month.
+  const monthEnd = period.endDate ?? period.snapshotDate
+  if (!fund?.openingDate || !monthEnd) return true
+  return monthEnd >= fund.openingDate
 }
 
 export function isEligibleMaintenanceFeeType(feeType) {
@@ -266,7 +268,7 @@ export function validateMaintenanceRoundForm(
   } else if (period && !isDraftPeriod(period)) {
     errors.periodId = 'Chỉ có thể tạo đợt thu vào kỳ thu ở trạng thái Bản nháp (DRAFT).'
   } else if (period && fund && !isPeriodCompatibleWithFund(period, fund)) {
-    errors.periodId = `Ngày chốt kỳ thu (${formatShortDate(period.snapshotDate)}) không được trước ngày mở quỹ (${formatShortDate(fund.openingDate)}).`
+    errors.periodId = `Tháng này kết thúc trước ngày mở quỹ (${formatShortDate(fund.openingDate)}).`
   }
 
   const feeType = feeTypeId ? feeTypesById.get(feeTypeId) : null
@@ -297,7 +299,7 @@ export function validateMaintenanceRoundForm(
       return occ && !isOccupancyActiveAt(occ, period.snapshotDate)
     })
     if (inactive) {
-      errors.occupancyIds = 'Có cư trú đã chọn không còn hiệu lực tại ngày chốt của kỳ thu.'
+      errors.occupancyIds = 'Có căn đã chọn không có người ở vào ngày đầu tháng.'
     }
   }
 

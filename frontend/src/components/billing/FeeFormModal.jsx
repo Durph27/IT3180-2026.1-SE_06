@@ -39,9 +39,9 @@ const displayPrice = (unitPrice) => {
  * backend, so there is no validity period to manage here.
  */
 export default function FeeFormModal({ feeType: initialFee = null, rates = [], existingCodes = [], at, onClose, onSaved, onChanged }) {
-  // In step 2 of "Thu phí" a change applies from the period's snapshot date, so it reaches its bills.
+  // In step 2 of "Thu phí" a change applies from the period's first day, so it reaches its bills.
   const today = at ?? todayInVietnam()
-  const fromLabel = at ? `ngày chốt ${formatDay(at)}` : 'hôm nay'
+  const fromLabel = at ? `ngày ${formatDay(at)}` : 'hôm nay'
   const titleId = useId()
   const [fee, setFee] = useState(initialFee)
   const isEdit = Boolean(fee)
@@ -235,7 +235,7 @@ export default function FeeFormModal({ feeType: initialFee = null, rates = [], e
               ) : (
                 <p className="m-0">
                   {endedLabels.length > 0 && <>Ngừng thu {endedLabels.join(', ')} từ {fromLabel}. </>}
-                  Thay đổi áp dụng cho các phiếu báo phí có ngày chốt từ {fromLabel}. Phiếu đã gửi giữ giá cũ.{' '}
+                  Áp dụng từ {fromLabel}. Phiếu đã gửi giữ giá cũ.{' '}
                   <button type="button" className={LINK} onClick={() => setPickDate(true)}>Chọn ngày khác</button>
                 </p>
               )}

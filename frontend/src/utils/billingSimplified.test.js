@@ -12,15 +12,10 @@ test('month arithmetic crosses year boundaries', () => {
   assert.equal(addMonths('2026-05', 0), '2026-05')
 })
 
-test('period defaults cover the calendar month and satisfy the backend date rules', () => {
-  const inside = periodDefaultsForMonth('2026-12', '2026-12-05')
-  assert.deepEqual(inside, { code: 'KY-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', snapshotDate: '2026-12-05', dueDate: '2027-01-10' })
-  // Billing a month after it ended snapshots its last day; billing ahead snapshots its first day.
-  assert.equal(periodDefaultsForMonth('2026-12', '2027-01-03').snapshotDate, '2026-12-31')
-  assert.equal(periodDefaultsForMonth('2026-12', '2026-11-20').snapshotDate, '2026-12-01')
-  assert.equal(periodDefaultsForMonth('2028-02', '2028-02-10').endDate, '2028-02-29')
-  for (const value of [inside, periodDefaultsForMonth('2027-02', '2027-02-28')]) {
-    assert.ok(value.startDate <= value.snapshotDate && value.snapshotDate <= value.endDate)
+test('period defaults cover the calendar month, count from its first day and satisfy the backend date rules', () => {
+  assert.deepEqual(periodDefaultsForMonth('2026-12'), { code: 'KY-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', snapshotDate: '2026-12-01', dueDate: '2027-01-10' })
+  assert.equal(periodDefaultsForMonth('2028-02').endDate, '2028-02-29')
+  for (const value of [periodDefaultsForMonth('2026-12'), periodDefaultsForMonth('2027-02')]) {
     assert.ok(value.dueDate >= value.endDate)
     assert.ok(value.code.length <= 20)
   }

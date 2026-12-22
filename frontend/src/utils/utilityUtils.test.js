@@ -8,6 +8,7 @@ import {
   errorReportCsv,
   importPayload,
   itemStatus,
+  linksToCreate,
   parseBillAmount,
   parseCsv,
   providerCodeFromName,
@@ -68,21 +69,54 @@ test('each row is checked against the provider codes valid on the snapshot date'
     { subscriptionId: 's1', providerBillNo: 'HD-CHANGED', amount: '4000.00' },
   ]
   const preview = buildImportPreview(rows, { subscriptions: SUBSCRIPTIONS, providerId: 'evn', period: PERIOD, existingBills, placeOf: () => 'Căn B1-0102', providers: [{ id: 'water', name: 'Nước sạch Hà Nội' }] })
-  assert.deepEqual(preview.map((row) => row.status), ['ok', 'error', 'error', 'error', 'error', 'error', 'duplicate', 'error'])
+  assert.deepEqual(preview.map((row) => row.status), ['ok', 'error', 'error', 'pick', 'error', 'error', 'duplicate', 'error'])
   assert.equal(preview[0].subscriptionId, 's1')
   assert.equal(preview[0].amount, '452300.00')
   assert.equal(preview[0].place, 'Căn B1-0102')
-  assert.match(preview[1].errors[0], /không hiệu lực tại ngày chốt 25\/12\/2026/)
+  assert.match(preview[1].errors[0], /PD0200 không có hộ ở vào ngày 25\/12\/2026/)
   assert.match(preview[2].errors[0], /NS-01 thuộc Nước sạch Hà Nội; hãy chọn đúng nhà cung cấp/)
-  assert.match(preview[3].errors[0], /XX chưa được gắn với căn hộ/)
+  // A code never seen before waits for its apartment to be picked.
+  assert.deepEqual(preview[3].errors, [])
   preview.splice(3, 1)
   assert.deepEqual(preview[3].errors, ['Thiếu mã khách hàng.', 'Thiếu số hóa đơn.', 'Số tiền "12,5" không hợp lệ; nhập số đồng nguyên, ví dụ 452300 hoặc 452.300.'])
   assert.match(preview[4].errors[0], /Trùng hóa đơn ở dòng 2/)
   assert.match(preview[6].errors[0], /đã được nhập với số tiền 4\.000 ₫/)
 
-  assert.deepEqual(summarizePreview(preview), { total: 7, ready: 1, duplicates: 1, errors: 5, amount: 45230000n })
+  assert.deepEqual(summarizePreview(preview), { total: 7, ready: 1, duplicates: 1, errors: 5, toPick: 0, amount: 45230000n })
   assert.deepEqual(importPayload(preview, 'p1'), [{ subscriptionId: 's1', periodId: 'p1', providerBillNo: 'HD-1', amount: '452300.00' }])
   assert.match(errorReportCsv(preview), /^﻿dong,ma_khach_hang,so_hoa_don,so_tien,loi\r\n3,PD0200,HD-2,1000,/)
+})
+
+test('codes follow the apartment: a new household is linked, a new code takes the picked apartment', () => {
+  const occupancies = [
+    { id: 'o-old', apartmentId: 'a1', householdId: 'h1', validFrom: '2024-01-01', validTo: '2026-11-15' },
+    { id: 'o-new', apartmentId: 'a1', householdId: 'h2', validFrom: '2026-11-15', validTo: null },
+    { id: 'o-b', apartmentId: 'a2', householdId: 'h3', validFrom: '2025-03-01', validTo: null },
+  ]
+  const subscriptions = [{ id: 's-old', providerId: 'evn', occupancyId: 'o-old', customerCode: 'PD0300', validFrom: '2024-01-01', validTo: '2026-11-15' }]
+  const rows = [
+    { line: 2, customerCode: 'PD0300', billNo: 'HD-1', amountText: '1000' },
+    { line: 3, customerCode: 'PD0900', billNo: 'HD-2', amountText: '2000' },
+    { line: 4, customerCode: 'pd 0900', billNo: 'HD-3', amountText: '3000' },
+  ]
+  const options = { subscriptions, providerId: 'evn', period: PERIOD, occupancies, placeOfOccupancy: (id) => `Căn của ${id}` }
+  const waiting = buildImportPreview(rows, options)
+  assert.deepEqual(waiting.map((row) => row.status), ['ok', 'pick', 'pick'])
+  assert.deepEqual(waiting[0].link, { occupancyId: 'o-new', validFrom: '2026-11-15', place: 'Căn của o-new', moved: true })
+  assert.equal(summarizePreview(waiting).toPick, 1)
+
+  const picked = buildImportPreview(rows, { ...options, choices: new Map([['PD0900', 'o-b']]) })
+  assert.deepEqual(picked.map((row) => row.status), ['ok', 'ok', 'ok'])
+  assert.deepEqual(linksToCreate(picked), [
+    { customerCode: 'PD0300', occupancyId: 'o-new', validFrom: '2026-11-15', place: 'Căn của o-new', moved: true },
+    { customerCode: 'PD0900', occupancyId: 'o-b', validFrom: '2025-03-01', place: 'Căn của o-b', moved: false },
+  ])
+  const linked = new Map([['PD0300', 'new-1'], ['PD0900', 'new-2']])
+  assert.deepEqual(importPayload(picked, 'p1', linked).map((row) => row.subscriptionId), ['new-1', 'new-2', 'new-2'])
+
+  // Nobody lives there on the snapshot date: the bill cannot be placed.
+  const empty = buildImportPreview(rows.slice(0, 1), { ...options, occupancies: occupancies.filter((row) => row.id !== 'o-new') })
+  assert.match(empty[0].errors[0], /không có hộ ở vào ngày 25\/12\/2026/)
 })
 
 test('server errors land on the file rows that were sent', () => {

@@ -49,7 +49,8 @@ public class MaintenanceService {
         state("DRAFT".equals(period.get("status")));
         var fee = db.get("FeeType", b.get("feeTypeId"));
         rule(Boolean.TRUE.equals(fee.get("mandatory")) && Boolean.TRUE.equals(fee.get("active")) && "PER_APARTMENT".equals(fee.get("basis")), "Đợt phân bổ cần loại phí bắt buộc PER_APARTMENT đang hoạt động.");
-        rule(!date(period, "snapshotDate").isBefore(date(fund, "openingDate")), "Ngày chốt trước ngày mở quỹ.");
+        // A fund opened during the month can collect that month: its numbers count from the 1st.
+        rule(!date(period, "endDate").isBefore(date(fund, "openingDate")), "Quỹ mở sau khi tháng này kết thúc.");
         whole(b.get("totalCost"));
         var occupancies = ((List<?>) b.get("occupancyIds")).stream().map(x -> db.get("HouseholdApartment", x)).sorted(Comparator.comparing(o -> text(o, "id"))).toList();
         List<BigInteger> weights = new ArrayList<>();

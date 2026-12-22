@@ -65,9 +65,10 @@ Tất cả path bên dưới có prefix `/api`. Request/response là tên schema
 | POST | `/fee-types/{id}/rates` | Thêm biểu phí; tự kết thúc biểu phí đang mở cùng loại xe, sửa tại chỗ nếu trùng ngày bắt đầu và chưa dùng | FeeRateCreate | 201 FeeRate | `fee-rate.write` |
 | PATCH | `/fee-rates/{id}` | Kết thúc hiệu lực biểu phí | FeeRateUpdate | 200 FeeRate | `fee-rate.write` |
 | GET | `/billing-periods` | Danh sách BillingPeriod | — | 200 BillingPeriodPage | `billing-period.read` |
-| POST | `/billing-periods` | Tạo BillingPeriod | BillingPeriodCreate | 201 BillingPeriod | `billing-period.write` |
+| POST | `/billing-periods` | Tạo BillingPeriod; snapshotDate mặc định là startDate | BillingPeriodCreate | 201 BillingPeriod | `billing-period.write` |
 | GET | `/billing-periods/{id}` | Chi tiết BillingPeriod | — | 200 BillingPeriod | `billing-period.read` |
 | PATCH | `/billing-periods/{id}` | Cập nhật BillingPeriod DRAFT; khi đã có bảng kê chỉ đổi dueDate/snapshotDate | BillingPeriodUpdate | 200 BillingPeriod | `billing-period.write` |
+| DELETE | `/billing-periods/{id}` | Xóa BillingPeriod DRAFT kèm bảng kê nháp, đợt thu bảo trì và hóa đơn thu hộ | — | 204 | `billing-period.write` |
 | POST | `/billing-periods/{id}/generate-invoices` | Lập bảng kê nháp theo ngày chốt | — | 200 BillingGenerationResult | `invoice.generate` |
 | POST | `/billing-periods/{id}/issue` | Phát hành kỳ thu và bảng kê | — | 200 BillingPeriod | `billing-period.issue` |
 | POST | `/billing-periods/{id}/close` | Khóa kỳ thu | — | 200 BillingPeriod | `billing-period.close` |
@@ -129,6 +130,7 @@ cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát
 | GET | `/reconciliations/{id}` | Chi tiết Reconciliation | — | 200 Reconciliation | `reconciliation.read` |
 | PATCH | `/reconciliations/{id}/items/{itemId}` | Cập nhật tiền đã chuyển nhà cung cấp | ReconciliationItemUpdate | 200 ReconciliationItem | `reconciliation.write` |
 | POST | `/reconciliations/{id}/confirm` | Chốt đối soát | — | 200 Reconciliation | `reconciliation.confirm` |
+| POST | `/reconciliations/{id}/remit-collected` | Ghi đã chuyển đủ số đã thu cho mọi hóa đơn | — | 200 Reconciliation | `reconciliation.write` |
 
 ## Thông báo
 

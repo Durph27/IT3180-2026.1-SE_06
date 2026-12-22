@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
 import { getAllApartmentsApi, getAllBuildingsApi } from '../../api/apartments'
 import { getBillingPeriodsApi, getFeeTypesApi, getInvoicesApi } from '../../api/billing'
@@ -16,7 +16,6 @@ import { getUsersApi } from '../../api/users'
 import { apiErrorMessage } from '../../api/errors'
 import { formatMoney, toCents } from '../../utils/billingUtils'
 import { buildFundReconciliationReport } from '../../utils/maintenanceUtils'
-import { ROUTES } from '../../routes'
 import MaintenanceFundCreateModal from '../MaintenanceFundCreateModal'
 import MaintenanceExpenseRecordModal from '../MaintenanceExpenseRecordModal'
 import ExpenseList from './ExpenseList'
@@ -26,16 +25,19 @@ import RoundApartmentsDialog from './RoundApartmentsDialog'
 import RoundList from './RoundList'
 import { AlertTriangleIcon, CheckCircleIcon, PlusIcon, ReceiptIcon, WalletIcon } from '../Icons'
 
-/** Maintenance tab of "Phí phát sinh": one fund at a time, its rounds and expenses. */
-export default function MaintenanceTab() {
+/**
+ * The maintenance fund ledger in step 3 of "Thu phí": one fund at a time, its balance, every round
+ * and its expenses. `refreshKey` changes when the workflow reloads (e.g. after a round was added);
+ * `onChanged` tells the workflow a fund was created.
+ */
+export default function MaintenanceTab({ refreshKey, onChanged }) {
   const { hasPermission } = useAuth()
-  return <MaintenanceContent canReadFunds={hasPermission('maintenance-fund.read')} canReadRounds={hasPermission('maintenance-round.read')} />
+  return <MaintenanceContent canReadFunds={hasPermission('maintenance-fund.read')} canReadRounds={hasPermission('maintenance-round.read')} refreshKey={refreshKey} onChanged={onChanged} />
 }
 
-function MaintenanceContent({ canReadFunds, canReadRounds }) {
+function MaintenanceContent({ canReadFunds, canReadRounds, refreshKey, onChanged }) {
   const { hasPermission } = useAuth()
   const canWriteFunds = hasPermission('maintenance-fund.write')
-  const canWriteRounds = hasPermission('maintenance-round.write')
   const canReadExpenses = hasPermission('maintenance-expense.read')
   const canRecordExpense = hasPermission('maintenance-expense.record')
   const canReadPayments = hasPermission('payment.read')
@@ -47,8 +49,6 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
   const canReadHouseholds = hasPermission('household.read')
   const canReadBuildings = hasPermission('building.read')
   const canReadUsers = hasPermission('user.read')
-  // Rounds are added to a month's bills in step 3 of "Thu phí"; this page only links there.
-  const canCollect = canWriteRounds && hasPermission('billing-period.write') && hasPermission('fee-type.write')
 
   const [searchParams, setSearchParams] = useSearchParams()
   const [revision, setRevision] = useState(0)
@@ -89,16 +89,24 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
     const controller = new AbortController()
     const { signal } = controller
 
+    // Only the months that had a maintenance round matter, so bills load month by month (the
+    // backend filters them before computing totals) instead of the whole history.
+    const rounds = canReadRounds ? getMaintenanceRoundsApi({}, signal) : Promise.resolve([])
+    const invoicesOfRounds = rounds.then(async (rows) => {
+      if (!canReadInvoices) return []
+      const periodIds = [...new Set(rows.map((row) => row.periodId))]
+      return (await Promise.all(periodIds.map((periodId) => getInvoicesApi({ periodId }, signal)))).flat()
+    })
     Promise.all([
       canReadFunds ? getMaintenanceFundsApi(signal) : Promise.resolve([]),
-      canReadRounds ? getMaintenanceRoundsApi({}, signal) : Promise.resolve([]),
+      rounds,
       canReadPeriods ? getBillingPeriodsApi(signal) : Promise.resolve([]),
       canReadFeeTypes ? getFeeTypesApi(signal) : Promise.resolve([]),
       canReadOccupancies ? getAllOccupanciesApi(signal) : Promise.resolve([]),
       canReadApartments ? getAllApartmentsApi({ signal }) : Promise.resolve([]),
       canReadHouseholds ? getAllHouseholdsApi(signal) : Promise.resolve([]),
       canReadBuildings ? getAllBuildingsApi({ signal }) : Promise.resolve([]),
-      canReadInvoices ? getInvoicesApi({}, signal) : Promise.resolve([]),
+      invoicesOfRounds,
       canReadPayments ? getPostedPaymentsApi(signal) : Promise.resolve([]),
       canReadUsers ? getUsersApi(0, 100).then((d) => d.content ?? []) : Promise.resolve([]),
     ])
@@ -144,6 +152,7 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
     return () => controller.abort()
   }, [
     revision,
+    refreshKey,
     canReadFunds,
     canReadRounds,
     canReadPeriods,
@@ -217,18 +226,16 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
     else next.delete('xem')
     setSearchParams(next)
   }
-  const selectFund = (id) => setSearchParams({ tab: 'bao-tri', quy: id })
+  const selectFund = (id) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('quy', id)
+    setSearchParams(next, { replace: true })
+  }
 
   return (
     <div className="flex flex-col gap-6">
-      {fund && (canCollect || canRecordExpense) && (
+      {fund && canRecordExpense && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-            {canCollect && (
-              <Link to={ROUTES.billing} className="btn btn-primary no-underline" title="Thu bảo trì ở bước 3 của trang Thu phí">
-                <PlusIcon size={16} />
-                <span>Thu bảo trì</span>
-              </Link>
-            )}
             {canRecordExpense && (
               <button type="button" className="btn btn-secondary" onClick={() => setModal('expense')} disabled={loadingDetail}>
                 <ReceiptIcon size={16} />
@@ -313,7 +320,6 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
             <RoundList
               rounds={report.roundRows}
               onShowApartments={setRoundForApartments}
-              emptyAction={canCollect && <Link to={ROUTES.billing} className="btn btn-primary btn-sm no-underline">Thu bảo trì ở trang Thu phí</Link>}
             />
           ) : (
             <ExpenseList
@@ -343,7 +349,8 @@ function MaintenanceContent({ canReadFunds, canReadRounds }) {
           onSuccess={(created) => {
             setSuccess({ message: `Đã tạo quỹ "${created?.name ?? ''}".` })
             refreshAll()
-            if (created?.id) setSearchParams({ tab: 'bao-tri', quy: created.id })
+            onChanged?.()
+            if (created?.id) selectFund(created.id)
           }}
         />
       )}
