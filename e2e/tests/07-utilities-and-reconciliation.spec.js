@@ -47,17 +47,17 @@ test.describe('07 - Utilities & Provider Reconciliation (UTIL)', () => {
     expect(okImport).toBeTruthy()
   })
 
-  test('FTC-UTIL-01 / FTC-UTIL-02 / UTC-UTIL-01 utilities screen renders for ACCOUNTANT and read-only for MANAGER', async ({
+  test('FTC-UTIL-01 / FTC-UTIL-02 / UTC-UTIL-01 utilities step renders in Thu phí for ACCOUNTANT and read-only for MANAGER', async ({
     roleContext,
   }) => {
     const accCtx = await roleContext('accountant')
     const accPage = await accCtx.newPage()
-    await accPage.goto('/thu-ho')
-    await expect(accPage.locator('#main-content')).toContainText('Thu hộ')
+    await accPage.goto('/khoan-thu?buoc=4&ma-kh=1')
+    await expect(accPage.locator('#main-content')).toContainText('Thu phí')
 
     const mgrCtx = await roleContext('manager')
     const mgrPage = await mgrCtx.newPage()
-    await mgrPage.goto('/thu-ho')
-    await expect(mgrPage.locator('#main-content')).toContainText('Thu hộ')
+    await mgrPage.goto('/khoan-thu?buoc=4&ma-kh=1')
+    await expect(mgrPage.locator('#main-content')).toContainText('Thu phí')
   })
 })

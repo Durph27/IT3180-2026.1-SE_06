@@ -35,7 +35,8 @@ test.describe('02 - RBAC & Navigation (RBAC)', () => {
     await accPage.goto('/khoan-thu')
     await expect(accPage).toHaveTitle(/Thu phí · BlueMoon/)
     const accLinks = await accShell.navLinks()
-    expect(accLinks.some((l) => l.includes('Thu hộ'))).toBe(true)
+    expect(accLinks.some((l) => l.includes('Thu phí'))).toBe(true)
+    expect(accLinks.some((l) => l.includes('Quỹ tự nguyện'))).toBe(true)
     expect(accLinks.some((l) => l.includes('Báo cáo tài chính'))).toBe(true)
     expect(accLinks.some((l) => l.includes('Nhân khẩu'))).toBe(false)
     expect(accLinks.some((l) => l.includes('Phản ánh'))).toBe(false)
@@ -71,7 +72,7 @@ test.describe('02 - RBAC & Navigation (RBAC)', () => {
     const resCtx = await roleContext('resident1')
     const resPage = await resCtx.newPage()
     const resShell = new ShellPage(resPage)
-    for (const url of ['/quan-ly-tai-khoan', '/nhat-ky-kiem-toan', '/thu-ho', '/bao-cao', '/can-ho']) {
+    for (const url of ['/quan-ly-tai-khoan', '/nhat-ky-kiem-toan', '/quy-tu-nguyen', '/bao-cao', '/can-ho']) {
       await resPage.goto(url)
       await resShell.expectForbidden()
     }
@@ -79,7 +80,7 @@ test.describe('02 - RBAC & Navigation (RBAC)', () => {
     const authCtx = await roleContext('authority')
     const authPage = await authCtx.newPage()
     const authShell = new ShellPage(authPage)
-    for (const url of ['/khoan-thu', '/thanh-toan', '/thu-ho', '/quan-ly-tai-khoan', '/phan-anh']) {
+    for (const url of ['/khoan-thu', '/thanh-toan', '/quy-tu-nguyen', '/quan-ly-tai-khoan', '/phan-anh']) {
       await authPage.goto(url)
       await authShell.expectForbidden()
     }

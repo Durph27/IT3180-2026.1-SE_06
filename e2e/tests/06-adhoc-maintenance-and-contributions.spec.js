@@ -18,13 +18,13 @@ test.describe('06 - Maintenance Funds & Voluntary Contributions (ADHOC)', () => 
 
     const accCtx = await roleContext('accountant')
     const accPage = await accCtx.newPage()
-    await accPage.goto('/quy-va-dong-gop?tab=bao-tri')
-    await expect(accPage.locator('#main-content')).toContainText('Quỹ & đóng góp')
+    await accPage.goto('/khoan-thu?buoc=3&so-quy=1')
+    await expect(accPage.locator('#main-content')).toContainText('Thu phí')
 
     const mgrCtx = await roleContext('manager')
     const mgrPage = await mgrCtx.newPage()
-    await mgrPage.goto('/quy-va-dong-gop?tab=bao-tri')
-    await expect(mgrPage.locator('#main-content')).toContainText('Quỹ & đóng góp')
+    await mgrPage.goto('/khoan-thu?buoc=3&so-quy=1')
+    await expect(mgrPage.locator('#main-content')).toContainText('Thu phí')
   })
 
   test('FTC-ADHOC-04 / FTC-ADHOC-05 voluntary campaign and resident view', async ({

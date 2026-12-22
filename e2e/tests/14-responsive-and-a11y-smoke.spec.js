@@ -4,7 +4,7 @@ import { ShellPage } from '../pages/shell.page.js'
 const ROLE_ROUTES = {
   admin: ['/tong-quan', '/thong-bao/da-gui', '/quan-ly-tai-khoan', '/nhat-ky-kiem-toan'],
   manager: ['/tong-quan', '/can-ho', '/nhan-khau', '/tam-tru-tam-vang', '/phuong-tien', '/khoan-thu', '/phan-anh'],
-  accountant: ['/tong-quan', '/can-ho', '/khoan-thu', '/quy-va-dong-gop', '/thu-ho', '/thanh-toan', '/bao-cao'],
+  accountant: ['/tong-quan', '/can-ho', '/khoan-thu', '/khoan-thu?buoc=3&so-quy=1', '/khoan-thu?buoc=4&ma-kh=1', '/quy-tu-nguyen', '/thanh-toan', '/bao-cao'],
   authority: ['/tong-quan', '/can-ho', '/nhan-khau', '/tam-tru-tam-vang'],
   resident1: ['/tong-quan', '/ho-gia-dinh', '/tam-tru-tam-vang', '/khoan-thu', '/thanh-toan', '/phan-anh', '/thong-bao'],
 }

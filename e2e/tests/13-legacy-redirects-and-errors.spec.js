@@ -13,15 +13,24 @@ test.describe('13 - Legacy Redirects & Error Pages (SYS)', () => {
       await expect(page).toHaveURL(/\/khoan-thu/)
     }
 
+    await page.goto('/thu-ho')
+    await expect(page).toHaveURL(/\/khoan-thu\?.*buoc=4/)
+    expect(page.url()).toContain('ma-kh=1')
+
     await page.goto('/quy-bao-tri?quy=demo')
-    await expect(page).toHaveURL(/\/quy-va-dong-gop\?.*tab=bao-tri/)
+    await expect(page).toHaveURL(/\/khoan-thu\?.*buoc=3/)
+    expect(page.url()).toContain('so-quy=1')
     expect(page.url()).toContain('quy=demo')
 
+    await page.goto('/quy-va-dong-gop')
+    await expect(page).toHaveURL(/\/quy-tu-nguyen/)
+
     await page.goto('/phi-dot-xuat?tab=tu-nguyen')
-    await expect(page).toHaveURL(/\/quy-va-dong-gop\?tab=tu-nguyen/)
+    await expect(page).toHaveURL(/\/quy-tu-nguyen/)
 
     await page.goto('/phi-phat-sinh?tab=bao-tri')
-    await expect(page).toHaveURL(/\/quy-va-dong-gop\?tab=bao-tri/)
+    await expect(page).toHaveURL(/\/khoan-thu\?.*buoc=3/)
+    expect(page.url()).toContain('so-quy=1')
   })
 
   test('FTC-SYS-02 unknown URL shows NotFoundView', async ({ roleContext }) => {
