@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { invoiceStaleness, parseStep, resumeStep, STEP_STATE, stepStates } from './feeWorkflowUtils.js'
+import { invoiceStaleness, parseStep, periodContents, resumeStep, STEP_STATE, stepStates } from './feeWorkflowUtils.js'
 
 const PERIOD = { id: 'p1', code: 'KY-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', snapshotDate: '2026-12-20', dueDate: '2027-01-10', status: 'DRAFT' }
 const FEES = [
@@ -21,10 +21,11 @@ const INVOICES = [{
 }]
 const BILLS = [{ id: 'b1', periodId: 'p1' }]
 
-test('steps come from the address, only 1 to 4', () => {
+test('steps come from the address, only 1 to 5', () => {
   assert.equal(parseStep('3'), 3)
+  assert.equal(parseStep('5'), 5)
   assert.equal(parseStep('0'), null)
-  assert.equal(parseStep('5'), null)
+  assert.equal(parseStep('6'), null)
   assert.equal(parseStep(null), null)
 })
 
@@ -69,30 +70,42 @@ test('sent periods and periods without bills are never stale', () => {
 test('progress is read from the data, so it survives leaving the page', () => {
   const { DONE, WARNING, TODO, LOCKED } = STEP_STATE
   const args = { feeTypes: FEES, ratesByFeeType: RATES, utilityBills: BILLS }
-  assert.deepEqual(stepStates({ period: null, ...args }), [TODO, LOCKED, LOCKED, LOCKED])
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args }), [DONE, TODO, TODO, TODO])
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: INVOICES, ...args }), [DONE, DONE, DONE, TODO])
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: INVOICES, ...args, utilityBills: [...BILLS, { id: 'b2', periodId: 'p1' }] }), [DONE, DONE, TODO, WARNING])
+  assert.deepEqual(stepStates({ period: null, ...args }), [TODO, LOCKED, LOCKED, LOCKED, LOCKED])
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args }), [DONE, TODO, TODO, TODO, TODO])
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: INVOICES, ...args }), [DONE, DONE, DONE, DONE, TODO])
+  // A utility bill imported after the bills were made reopens step 4 and flags step 5.
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: INVOICES, ...args, utilityBills: [...BILLS, { id: 'b2', periodId: 'p1' }] }), [DONE, DONE, DONE, TODO, WARNING])
   const unpriced = [...FEES, { id: 'flat', name: 'Phí vệ sinh', basis: 'PER_APARTMENT', active: true }]
   assert.equal(stepStates({ period: PERIOD, invoices: [], ...args, feeTypes: unpriced })[1], WARNING)
-  assert.deepEqual(stepStates({ period: { ...PERIOD, status: 'ISSUED' }, invoices: INVOICES, ...args }), [DONE, DONE, DONE, DONE])
-  // Moving on counts as having checked the prices and the extras.
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args, current: 3 }), [DONE, DONE, TODO, TODO])
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args, current: 4 }), [DONE, DONE, DONE, TODO])
+  assert.deepEqual(stepStates({ period: { ...PERIOD, status: 'ISSUED' }, invoices: INVOICES, ...args }), [DONE, DONE, DONE, DONE, DONE])
+  // Moving on counts as having checked the prices, the maintenance and the utility bills.
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args, current: 3 }), [DONE, DONE, TODO, TODO, TODO])
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args, current: 4 }), [DONE, DONE, DONE, TODO, TODO])
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: [], ...args, current: 5 }), [DONE, DONE, DONE, DONE, TODO])
   assert.equal(stepStates({ period: PERIOD, invoices: [], ...args, feeTypes: unpriced, current: 3 })[1], WARNING)
 })
 
 test('"Tiếp tục" opens the price list before bills exist and the bills afterwards', () => {
   assert.equal(resumeStep(null), 1)
   assert.equal(resumeStep(PERIOD, []), 2)
-  assert.equal(resumeStep(PERIOD, INVOICES), 4)
+  assert.equal(resumeStep(PERIOD, INVOICES), 5)
   assert.equal(resumeStep(PERIOD, [{ ...INVOICES[0], status: 'CANCELLED' }]), 2)
-  assert.equal(resumeStep({ ...PERIOD, status: 'CLOSED' }, []), 4)
+  assert.equal(resumeStep({ ...PERIOD, status: 'CLOSED' }, []), 5)
 })
 
 test('bills written by a maintenance round alone do not count as generated', () => {
   const maintenanceOnly = [{ id: 'i1', periodId: 'p1', status: 'DRAFT', lines: [line({ feeTypeId: 'mnt', unitPrice: '10000.00' })] }]
   assert.equal(resumeStep(PERIOD, maintenanceOnly), 2)
-  assert.deepEqual(stepStates({ period: PERIOD, invoices: maintenanceOnly, feeTypes: FEES, ratesByFeeType: RATES }), [STEP_STATE.DONE, STEP_STATE.TODO, STEP_STATE.TODO, STEP_STATE.TODO])
+  assert.deepEqual(stepStates({ period: PERIOD, invoices: maintenanceOnly, feeTypes: FEES, ratesByFeeType: RATES }), [STEP_STATE.DONE, STEP_STATE.TODO, STEP_STATE.TODO, STEP_STATE.TODO, STEP_STATE.TODO])
   assert.equal(invoiceStaleness({ period: PERIOD, invoices: maintenanceOnly, feeTypes: FEES, ratesByFeeType: RATES, utilityBills: BILLS }).stale, false)
+})
+
+test('deleting a draft lists what goes with it', () => {
+  const data = {
+    invoices: [...INVOICES, { id: 'i2', periodId: 'p1', status: 'CANCELLED' }, { id: 'i3', periodId: 'other', status: 'DRAFT' }],
+    maintenanceRounds: [{ id: 'm1', periodId: 'p1' }],
+    utilityBills: [...BILLS, { id: 'b9', periodId: 'other' }],
+  }
+  assert.deepEqual(periodContents(PERIOD, data), { invoices: 1, rounds: 1, bills: 1 })
+  assert.deepEqual(periodContents(PERIOD, {}), { invoices: 0, rounds: 0, bills: 0 })
 })

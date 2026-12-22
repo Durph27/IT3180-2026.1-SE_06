@@ -3,7 +3,7 @@ import { getFeeCatalogApi } from '../../api/fees'
 import { apiErrorMessage } from '../../api/errors'
 import { useAuth } from '../../hooks/useAuth'
 import { todayInVietnam } from '../../residents/validation.js'
-import { formatDay, formatPrice, GENERATED_BASES, isMaintenanceFeeType, rateActiveAt } from '../../utils/billingUtils'
+import { formatDay, formatPrice, GENERATED_BASES, isMaintenanceFeeType, monthLabel, rateActiveAt } from '../../utils/billingUtils'
 import { BASIS_SIMPLE, VEHICLE_TYPE_OPTIONS } from '../../utils/feeValidation'
 import { unpricedVehicleTypes } from '../../utils/vehicleUtils'
 import { AlertTriangleIcon, CheckCircleIcon, EditIcon, PlusIcon, SearchIcon } from '../Icons'
@@ -63,7 +63,7 @@ export default function FeeTableTab({ at, readOnly = false, onChanged }) {
   const { hasPermission } = useAuth()
   const canWrite = !readOnly && hasPermission('fee-type.write') && hasPermission('fee-rate.write')
   const today = at ?? todayInVietnam()
-  const atLabel = at ? `tại ngày chốt ${formatDay(at)}` : 'đang áp dụng'
+  const atLabel = at ? `tháng ${monthLabel(at.slice(0, 7))}` : 'đang áp dụng'
   const [catalog, setCatalog] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)

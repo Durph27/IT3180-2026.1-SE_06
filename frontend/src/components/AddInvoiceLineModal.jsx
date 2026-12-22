@@ -254,7 +254,7 @@ export default function AddInvoiceLineModal({
             {rates.length > 0 && (
               <div>
                 <label htmlFor={rateSelectId} className="block text-xs font-bold text-slate-700 mb-1">
-                  Chọn biểu phí áp dụng (Tại ngày chốt {period?.snapshotDate || ''})
+                  Chọn biểu phí áp dụng
                 </label>
                 <select
                   id={rateSelectId}

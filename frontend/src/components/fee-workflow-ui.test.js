@@ -65,12 +65,20 @@ function mockApi() {
       state.invoices = [invoice({ lines: [{ ...invoice().lines[0], rateId: rate.id, unitPrice: rate.unitPrice }] })]
       return respond(config, { invoices: state.invoices, createdCount: 0, existingCount: 1 })
     }
+    if (key === 'DELETE /billing-periods/p-dec') {
+      state.periods = state.periods.filter((row) => row.id !== 'p-dec')
+      state.invoices = state.invoices.filter((row) => row.periodId !== 'p-dec')
+      state.rounds = state.rounds.filter((row) => row.periodId !== 'p-dec')
+      return respond(config, '', 204)
+    }
     if (/^GET \/fee-types\/[^/]+\/rates$/.test(key)) return respond(config, page(state.rates))
+    const periodId = config.params?.periodId
     const lists = {
-      'GET /billing-periods': state.periods, 'GET /invoices': state.invoices, 'GET /fee-types': FEE_TYPES,
+      'GET /billing-periods': state.periods, 'GET /fee-types': FEE_TYPES,
+      'GET /invoices': state.invoices.filter((row) => !periodId || row.periodId === periodId),
       'GET /occupancies': OCCUPANCIES, 'GET /apartments': APARTMENTS, 'GET /households': HOUSEHOLDS, 'GET /buildings': [],
-      'GET /maintenance-funds': [], 'GET /maintenance-rounds': [], 'GET /utility-bills': [], 'GET /providers': [],
-      'GET /service-subscriptions': [],
+      'GET /maintenance-funds': [], 'GET /maintenance-rounds': state.rounds, 'GET /utility-bills': [], 'GET /providers': [],
+      'GET /service-subscriptions': [], 'GET /payments': [], 'GET /users': [],
     }
     if (lists[key]) return respond(config, page(lists[key]))
     return respond(config, {}, 404)
@@ -86,7 +94,7 @@ function auth(role) {
 
 beforeEach(() => {
   requests = []
-  state = { periods: [NOV], invoices: [], rates: [AREA_RATE] }
+  state = { periods: [NOV], invoices: [], rates: [AREA_RATE], rounds: [] }
   document.body.innerHTML = ''
   mockApi()
 })
@@ -117,7 +125,7 @@ const button = (text) => [...document.querySelectorAll('button')].find((el) => e
 const stepper = () => document.querySelector('nav[aria-label="Các bước lập đợt thu"]')
 const currentStep = () => stepper().querySelector('[aria-current="step"]').textContent
 
-test('a new month starts at step 1 and goes on to the price list at its snapshot date', async () => {
+test('a new month asks only for the month and the due date, then goes on to the price list', async () => {
   const container = await mount('/khoan-thu')
   assert.match(container.textContent, /Không có đợt thu nào đang soạn/)
   assert.match(container.textContent, /Đợt thu đã gửi cư dân/)
@@ -128,17 +136,17 @@ test('a new month starts at step 1 and goes on to the price list at its snapshot
   // Nothing after step 1 can be opened before the period exists.
   const later = [...stepper().querySelectorAll('button')].slice(1)
   assert.ok(later.every((el) => el.disabled))
-  assert.match(container.textContent, /Ngày chốt số liệu/)
+  assert.doesNotMatch(container.textContent, /Ngày chốt/)
   assert.match(container.textContent, /Hạn nộp/)
 
   await click(button('Tạo đợt thu và tiếp tục'))
   const post = requests.find((r) => r.method === 'post' && r.url === '/billing-periods')
   const body = JSON.parse(post.data)
   assert.match(body.code, /^KY-\d{4}-\d{2}$/)
-  assert.ok(body.snapshotDate >= body.startDate && body.snapshotDate <= body.endDate)
+  assert.equal(body.snapshotDate, body.startDate)
   assert.ok(body.dueDate >= body.endDate)
   assert.match(currentStep(), /Bước 2: .*Phí định kỳ/)
-  assert.match(container.textContent, /Giá tại ngày chốt/)
+  assert.match(container.textContent, /Giá áp dụng tháng/)
   assert.match(container.textContent, /Giá đã đúng, tiếp tục/)
 })
 
@@ -149,9 +157,9 @@ test('draft bills that no longer match the price list must be generated again be
   state.rates = [{ ...AREA_RATE, effectiveTo: '2026-12-15' }, { id: 'r-area-2', feeTypeId: 'area', vehicleType: null, unitPrice: '8000.00', effectiveFrom: '2026-12-15', effectiveTo: null }]
   const container = await mount('/khoan-thu')
   assert.match(container.textContent, /Tháng 12\/2026/)
-  await click(button('Tiếp tục ở bước 4'))
+  await click(button('Tiếp tục ở bước 5'))
 
-  assert.match(currentStep(), /Bước 4: .*Phiếu báo phí/)
+  assert.match(currentStep(), /Bước 5: .*Phiếu báo phí/)
   assert.match(stepper().textContent, /cần xem lại/)
   assert.match(container.textContent, /Giá của Phí quản lý đã thay đổi sau khi lập phiếu/)
   assert.ok(button('Gửi cho cư dân').disabled)
@@ -167,11 +175,46 @@ test('the board follows every step but changes nothing', async () => {
   state.periods = [NOV, DEC]
   const container = await mount('/khoan-thu', 'MANAGER')
   assert.equal(button('Tạo đợt thu mới'), undefined)
+  assert.equal(button('Xóa'), undefined)
   await click(button('Xem'))
   assert.match(currentStep(), /Bước 2/)
   assert.equal(button('Thêm phí'), undefined)
-  await click(stepper().querySelectorAll('button')[3])
+  await click(stepper().querySelectorAll('button')[4])
   assert.match(container.textContent, /Kế toán chưa lập phiếu\./)
   assert.equal(button('Lập phiếu báo phí'), undefined)
   assert.equal(requests.filter((r) => r.method !== 'get').length, 0)
+})
+
+test('a draft can be deleted with its bills and maintenance after a confirmation', async () => {
+  state.periods = [NOV, DEC]
+  state.invoices = [invoice()]
+  state.rounds = [{ id: 'm1', fundId: 'f1', periodId: 'p-dec', description: 'Sơn hành lang', allocationBasis: 'EQUAL', totalCost: '100000.00', allocations: [] }]
+  const container = await mount('/khoan-thu')
+  await click(button('Xóa'))
+  const dialog = document.querySelector('dialog[aria-labelledby="delete-period-title"]')
+  assert.match(dialog.textContent, /Xóa đợt thu tháng 12\/2026\?/)
+  assert.match(dialog.textContent, /Sẽ xóa luôn 1 phiếu nháp, 1 khoản bảo trì\./)
+  assert.equal(requests.filter((r) => r.method === 'delete').length, 0)
+
+  await click(button('Xóa đợt thu'))
+  assert.ok(requests.some((r) => r.method === 'delete' && r.url === '/billing-periods/p-dec'))
+  assert.match(container.textContent, /Đã xóa đợt thu tháng 12\/2026/)
+  assert.match(container.textContent, /Không có đợt thu nào đang soạn/)
+})
+
+test('maintenance and utility bills are separate steps, and the fund lives in step 3', async () => {
+  state.periods = [NOV, DEC]
+  // The old "Quỹ bảo trì" link lands on step 3 of the newest draft with the fund open.
+  const container = await mount('/khoan-thu?buoc=3&so-quy=1')
+  assert.match(currentStep(), /Bước 3: .*Phí bảo trì/)
+  assert.match(container.textContent, /Thu bảo trì tháng 12\/2026/)
+  assert.match(container.textContent, /Chưa có quỹ bảo trì/)
+  assert.ok(button('Tạo quỹ bảo trì'))
+
+  await click(button('Tiếp tục: Điện nước'))
+  assert.match(currentStep(), /Bước 4: .*Điện nước/)
+  assert.match(container.textContent, /Hóa đơn điện nước/)
+  await click(button('Tiếp tục: Phiếu báo phí'))
+  assert.match(currentStep(), /Bước 5: .*Phiếu báo phí/)
+  assert.match(stepper().textContent, /Bước 3: Phí bảo trì.*đã xong.*Bước 4: Điện nước.*đã xong/)
 })

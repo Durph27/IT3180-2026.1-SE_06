@@ -45,7 +45,7 @@ class FeeCalculationTests {
     @BeforeEach void cleanDatabase() {
         db.jdbc().execute("SET REFERENTIAL_INTEGRITY FALSE");
         for (String table : List.of("maintenance_allocation", "maintenance_round", "maintenance_fund",
-                "invoice_line", "invoice", "fee_rate", "fee_type", "vehicle",
+                "invoice_line", "invoice", "utility_bill", "service_subscription", "provider", "fee_rate", "fee_type", "vehicle",
                 "household_member", "household_apartment", "household", "apartment",
                 "building", "resident", "billing_period", "residence_change",
                 "command_result", "audit_log")) {
@@ -686,6 +686,71 @@ class FeeCalculationTests {
         assertThat(moved.status()).isEqualTo(422);
         var due = call("PATCH", "/billing-periods/" + id(period), map("dueDate", today().plusDays(9).toString()), admin, null);
         assertThat(due.status()).as(due.body().toString()).isEqualTo(200);
+    }
+
+    @Test void testNewPeriodCountsFromItsFirstDayAndADraftCanBeDeletedWithEverythingOnIt() throws Exception {
+        var building = create("/buildings", map("code", unique(), "name", "Tower X", "address", "Hà Nội"));
+        var apartment = create("/apartments", map("buildingId", id(building), "code", unique(), "floorNo", 1, "areaM2", "50.00"));
+        var household = create("/households", map("code", unique()));
+        var occupancy = create("/occupancies", map("householdId", id(household), "apartmentId", id(apartment), "validFrom", start()));
+        var flat = create("/fee-types", map("code", "DEL_" + unique(), "name", "Phí vệ sinh", "basis", "PER_APARTMENT", "mandatory", true, "active", true));
+        create("/fee-types/" + id(flat) + "/rates", map("unitPrice", "50000.00", "effectiveFrom", start()));
+        var maintenance = create("/fee-types", map("code", "QBT_" + unique(), "name", "Phí bảo trì", "basis", "PER_APARTMENT", "mandatory", true, "active", true));
+        var fund = create("/maintenance-funds", map("code", "Q" + unique(), "name", "Quỹ", "openingBalance", "0.00", "openingDate", start()));
+        var provider = create("/providers", map("code", "P" + unique(), "name", "Điện lực", "serviceType", "ELECTRICITY"));
+        var subscription = create("/service-subscriptions", map("occupancyId", id(occupancy), "providerId", id(provider), "customerCode", "PD" + unique(), "validFrom", start()));
+
+        // No snapshot date sent: the period counts from its first day.
+        var period = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(), "dueDate", today().plusDays(7).toString()));
+        assertThat(period.get("snapshotDate")).isEqualTo(start());
+
+        var round = call("POST", "/maintenance-rounds", map("fundId", id(fund), "periodId", id(period), "feeTypeId", id(maintenance), "description", "Sơn",
+                "allocationBasis", "EQUAL", "totalCost", "100000.00", "occupancyIds", List.of(id(occupancy))), admin, unique());
+        assertThat(round.status()).as(round.body().toString()).isEqualTo(201);
+        var imported = call("POST", "/utility-bills/import", map("bills", List.of(map("subscriptionId", id(subscription), "periodId", id(period),
+                "providerBillNo", "HD-1", "amount", "452300.00"))), admin, unique());
+        assertThat(imported.status()).as(imported.body().toString()).isEqualTo(200);
+        var generated = call("POST", "/billing-periods/" + id(period) + "/generate-invoices", null, admin, unique());
+        assertThat(generated.status()).as(generated.body().toString()).isEqualTo(200);
+
+        var deleted = call("DELETE", "/billing-periods/" + id(period), null, admin, null);
+        assertThat(deleted.status()).as(deleted.body().toString()).isEqualTo(204);
+        assertThat(call("GET", "/billing-periods/" + id(period), null, admin, null).status()).isEqualTo(404);
+        assertThat(db.where("Invoice", "periodId", id(period))).isEmpty();
+        assertThat(db.where("MaintenanceRound", "periodId", id(period))).isEmpty();
+        assertThat(db.where("UtilityBill", "periodId", id(period))).isEmpty();
+        assertThat(db.all("InvoiceLine")).isEmpty();
+        assertThat(db.all("MaintenanceAllocation")).isEmpty();
+        assertThat(call("GET", "/maintenance-funds/" + id(fund), null, admin, null).status()).isEqualTo(200);
+
+        // A period residents have seen stays.
+        var sent = create("/billing-periods", map("code", unique(), "startDate", start(), "endDate", today().toString(), "dueDate", today().plusDays(7).toString()));
+        assertThat(call("POST", "/billing-periods/" + id(sent) + "/generate-invoices", null, admin, unique()).status()).isEqualTo(200);
+        assertThat(call("POST", "/billing-periods/" + id(sent) + "/issue", null, admin, unique()).status()).isEqualTo(200);
+        assertThat(call("DELETE", "/billing-periods/" + id(sent), null, admin, null).status()).isEqualTo(409);
+        assertThat(db.where("Invoice", "periodId", id(sent))).isNotEmpty();
+    }
+
+    @Test void testAFundOpenedDuringTheMonthCanCollectThatMonth() throws Exception {
+        var building = create("/buildings", map("code", unique(), "name", "Tower F", "address", "Hà Nội"));
+        var apartment = create("/apartments", map("buildingId", id(building), "code", unique(), "floorNo", 1, "areaM2", "50.00"));
+        var household = create("/households", map("code", unique()));
+        var first = LocalDate.parse(start()).withDayOfMonth(1);
+        var occupancy = create("/occupancies", map("householdId", id(household), "apartmentId", id(apartment), "validFrom", first.minusMonths(2).toString()));
+        var fee = create("/fee-types", map("code", "QBT_" + unique(), "name", "Phí bảo trì", "basis", "PER_APARTMENT", "mandatory", true, "active", true));
+        var end = first.plusMonths(1).minusDays(1);
+        // Counted from the 1st, opened mid-month: still this month's fund.
+        var fund = create("/maintenance-funds", map("code", "Q" + unique(), "name", "Quỹ", "openingBalance", "0.00", "openingDate", first.plusDays(14).toString()));
+        var period = create("/billing-periods", map("code", unique(), "startDate", first.toString(), "endDate", end.toString(), "dueDate", end.plusDays(10).toString()));
+        var round = map("fundId", id(fund), "periodId", id(period), "feeTypeId", id(fee), "description", "Sơn",
+                "allocationBasis", "EQUAL", "totalCost", "100000.00", "occupancyIds", List.of(id(occupancy)));
+        var accepted = call("POST", "/maintenance-rounds", round, admin, unique());
+        assertThat(accepted.status()).as(accepted.body().toString()).isEqualTo(201);
+
+        // A month that ended before the fund existed cannot use it.
+        var earlier = create("/billing-periods", map("code", unique(), "startDate", first.minusMonths(1).toString(), "endDate", first.minusDays(1).toString(), "dueDate", end.toString()));
+        round.put("periodId", id(earlier));
+        assertThat(call("POST", "/maintenance-rounds", round, admin, unique()).status()).isEqualTo(422);
     }
 
     @Test void testDraftBillsFollowPriceChangesWhenGeneratedAgain() throws Exception {

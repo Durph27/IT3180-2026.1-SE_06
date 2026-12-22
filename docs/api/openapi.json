@@ -3978,6 +3978,67 @@
           }
         },
         "x-implemented": true
+      },
+      "delete": {
+        "tags": [
+          "Thu phí"
+        ],
+        "summary": "Xóa BillingPeriod DRAFT",
+        "operationId": "delete_billing_periods_by_id",
+        "description": "Quyền: `billing-period.write`. Chỉ xóa kỳ DRAFT; xóa kèm bảng kê nháp, đợt thu bảo trì và hóa đơn thu hộ của kỳ. Kỳ đã phát hành trả 409.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Thành công, không có body."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "x-permission": "billing-period.write",
+        "x-implementation-status": "planned",
+        "x-implemented": true
       }
     },
     "/billing-periods/{id}/generate-invoices": {
@@ -7355,6 +7416,79 @@
           }
         },
         "x-permission": "reconciliation.confirm",
+        "x-implementation-status": "planned",
+        "x-implemented": true
+      }
+    },
+    "/reconciliations/{id}/remit-collected": {
+      "post": {
+        "tags": [
+          "Thu hộ"
+        ],
+        "summary": "Ghi đã chuyển đủ số đã thu",
+        "operationId": "post_reconciliations_by_id_remit_collected",
+        "description": "Quyền: `reconciliation.write`.\n\nVới đối soát DRAFT: mỗi item lấy collectedAmount hiện tại và đặt remittedAmount bằng số đó. Gọi lại được khi cư dân nộp thêm.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Lỗi hệ thống bất ngờ; code INTERNAL_ERROR, không trả chi tiết nội bộ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "x-permission": "reconciliation.write",
         "x-implementation-status": "planned",
         "x-implemented": true
       }
@@ -15527,15 +15661,14 @@
           "snapshotDate": {
             "type": "string",
             "format": "date",
-            "description": "ERD: snapshot_date : date"
+            "description": "ERD: snapshot_date : date; bỏ trống thì lấy startDate"
           }
         },
         "required": [
           "code",
           "startDate",
           "endDate",
-          "dueDate",
-          "snapshotDate"
+          "dueDate"
         ]
       },
       "InvoiceCreate": {

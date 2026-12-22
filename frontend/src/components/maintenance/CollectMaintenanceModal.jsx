@@ -51,7 +51,8 @@ export default function CollectMaintenanceModal({ fund, period: fixedPeriod = nu
 
   const monthOptions = maintenanceMonthOptions(periods, today)
   const existingPeriod = fixedPeriod ?? findPeriodForMonth(periods, month)
-  const snapshotDate = existingPeriod?.snapshotDate ?? periodDefaultsForMonth(month, today).snapshotDate
+  const snapshotDate = existingPeriod?.snapshotDate ?? periodDefaultsForMonth(month).snapshotDate
+  const monthEnd = existingPeriod?.endDate ?? periodDefaultsForMonth(month).endDate
 
   // A few hundred apartments at most, so recomputing on each render stays cheap.
   const apartmentsById = new Map(apartments.map((row) => [row.id, row]))
@@ -98,7 +99,7 @@ export default function CollectMaintenanceModal({ fund, period: fixedPeriod = nu
     if (costError) next.totalCost = costError
     if (chosen.length === 0) next.apartments = 'Chọn ít nhất một căn.'
     if (fixedPeriod ? fixedPeriod.status !== 'DRAFT' : !monthOptions.find((option) => option.month === month)?.available) next.month = 'Tháng này đã gửi phiếu báo phí, hãy chọn tháng khác.'
-    else if (fund.openingDate && snapshotDate < fund.openingDate) next.month = `Quỹ mở ngày ${formatDay(fund.openingDate)}, hãy chọn tháng từ ngày đó trở đi.`
+    else if (fund.openingDate && monthEnd < fund.openingDate) next.month = `Quỹ mở ngày ${formatDay(fund.openingDate)}, hãy chọn tháng từ ngày đó trở đi.`
     return next
   }
 
@@ -113,7 +114,7 @@ export default function CollectMaintenanceModal({ fund, period: fixedPeriod = nu
     let period = existingPeriod
     if (!period) {
       try {
-        period = await createBillingPeriodApi(periodDefaultsForMonth(month, today))
+        period = await createBillingPeriodApi(periodDefaultsForMonth(month))
       } catch (err) {
         if (err.response?.status !== 409) throw err
         period = findPeriodForMonth(await getBillingPeriodsApi(), month)

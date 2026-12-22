@@ -1,4 +1,4 @@
-import { formatDay, monthLabel, periodMonth } from '../../utils/billingUtils'
+import { monthLabel, periodMonth } from '../../utils/billingUtils'
 import { feesWithoutPriceAt } from '../../utils/feeWorkflowUtils'
 import FeeTableTab from '../billing/FeeTableTab'
 import { AlertTriangleIcon } from '../Icons'
@@ -17,7 +17,7 @@ export default function FeeRatesStep({ period, data, can, reload, onStep }) {
     <>
       <StepHeader number={2} title="Xem lại phí định kỳ">
         {draft
-          ? <>Giá tại ngày chốt {formatDay(period.snapshotDate)}.</>
+          ? <>Giá áp dụng tháng {month}.</>
           : <>Giá đã dùng cho tháng {month}.</>}
       </StepHeader>
 
@@ -36,7 +36,7 @@ export default function FeeRatesStep({ period, data, can, reload, onStep }) {
         onBack={() => onStep(1)}
         backLabel="Đợt thu"
         onNext={() => onStep(3)}
-        nextLabel={draft ? 'Giá đã đúng, tiếp tục' : 'Tiếp tục: Khoản phát sinh'}
+        nextLabel={draft ? 'Giá đã đúng, tiếp tục' : 'Tiếp tục: Phí bảo trì'}
       />
     </>
   )

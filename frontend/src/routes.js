@@ -16,14 +16,16 @@ export const ROUTES = Object.freeze({
   sentNotices: '/thong-bao/da-gui',
   // The price list is step 2 of "Thu phí" now; this address redirects there.
   fixedFees: '/phi-dinh-ky',
-  // Maintenance funds and voluntary campaigns: collected per round, not every month.
-  adhocFees: '/quy-va-dong-gop',
+  // Voluntary campaigns. Maintenance funds live in step 3 of "Thu phí".
+  voluntaryFunds: '/quy-tu-nguyen',
+  // Old address of "Thu hộ"; it redirects to step 4 of "Thu phí".
   utilities: '/thu-ho',
-  // Old addresses of the maintenance page; both redirect to the maintenance tab of adhocFees.
+  // Old addresses of the funds pages; they redirect to "Quỹ tự nguyện" or to step 3 of "Thu phí".
+  adhocFees: '/quy-va-dong-gop',
   maintenanceFunds: '/quy-bao-tri',
   users: '/quan-ly-tai-khoan',
   auditLogs: '/nhat-ky-kiem-toan',
 })
 
-export const MAINTENANCE_PAGE = `${ROUTES.adhocFees}?tab=bao-tri`
-export const VOLUNTARY_PAGE = `${ROUTES.adhocFees}?tab=tu-nguyen`
+// Step 3 of the newest period (a draft first), with the fund ledger open.
+export const MAINTENANCE_PAGE = `${ROUTES.billing}?buoc=3&so-quy=1`
