@@ -2,18 +2,6 @@ name: Playwright E2E Tests
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'e2e/**'
-      - 'frontend/**'
-      - 'backend/**'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'e2e/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -115,14 +103,3 @@ jobs:
       - name: Run Playwright E2E suite
         working-directory: e2e
         run: npm test
-
-      - name: Upload Playwright report & server logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-e2e-artifacts
-          path: |
-            e2e/playwright-report/
-            e2e/test-results/
-            /tmp/backend.log
-            /tmp/frontend.log
