@@ -23,7 +23,6 @@ const server = await createServer({
 after(() => server.close())
 
 const { AuthContext } = await server.ssrLoadModule('/src/context/AuthContext.js')
-const { default: UtilityPage } = await server.ssrLoadModule('/src/pages/UtilityPage.jsx')
 const { default: BillingPage } = await server.ssrLoadModule('/src/pages/BillingPage.jsx')
 const { api } = await server.ssrLoadModule('/src/api/client.js')
 
@@ -66,6 +65,7 @@ function mockApi(overrides = {}) {
       'GET /providers': PROVIDERS, 'GET /billing-periods': PERIODS, 'GET /service-subscriptions': SUBSCRIPTIONS,
       'GET /occupancies': OCCUPANCIES, 'GET /apartments': APARTMENTS, 'GET /households': HOUSEHOLDS,
       'GET /utility-bills': config.params?.periodId === 'p-nov' ? NOV_BILLS : [], 'GET /invoices': [], 'GET /reconciliations': [],
+      'GET /maintenance-funds': [], 'GET /maintenance-rounds': [], 'GET /buildings': [],
     }
     if (lists[key]) return respond(config, page(lists[key]))
     return respond(config, {}, 404)
@@ -92,11 +92,11 @@ afterEach(async () => {
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 
-// Bills are imported in step 3 of "Thu phí"; reconciliation and customer codes stay on "Thu hộ".
-const STEP_3 = '/khoan-thu?ky=KY-2026-12&buoc=3'
+// Bills are imported in step 4 of "Thu phí"; reconciliation and customer codes stay on "Thu hộ".
+const STEP_4 = '/khoan-thu?ky=KY-2026-12&buoc=4'
 
 async function mount(path, auth = makeAuth()) {
-  const Page = path.startsWith('/khoan-thu') ? BillingPage : UtilityPage
+  const Page = BillingPage
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -131,34 +131,47 @@ async function setValue(element, value) {
 
 const button = (text) => [...document.querySelectorAll('button')].find((el) => el.textContent.trim().startsWith(text))
 
-test('a file with bad rows shows each problem and imports nothing until it is fixed', async () => {
-  mockApi({ 'POST /utility-bills/import': (config) => respond(config, { createdCount: 2, duplicateCount: 0, bills: [] }) })
-  const container = await mount(STEP_3)
-  assert.match(container.textContent, /Bước 3\/4/)
+test('a file is checked row by row; a new code takes the apartment picked for it', async () => {
+  mockApi({
+    'POST /service-subscriptions': (config) => respond(config, { id: 's9', ...JSON.parse(config.data) }, 201),
+    'POST /utility-bills/import': (config) => respond(config, { createdCount: 3, duplicateCount: 0, bills: [] }),
+  })
+  const container = await mount(STEP_4)
+  assert.match(container.textContent, /Bước 4\/5/)
   assert.match(container.textContent, /Nhập hóa đơn Điện lực Hà Nội · tháng 12\/2026/)
 
   await upload('ma_khach_hang,so_hoa_don,so_tien\nPD0100,HD-9,452.300\nPD9999,HD-10,1000\nPD0200,HD-11,"12,5"\n')
-  const preview = container.querySelector('[aria-label="Kết quả kiểm tra file"]')
+  const preview = () => container.querySelector('[aria-label="Kết quả kiểm tra file"]')
   assert.match(container.textContent, /3 dòng/)
-  assert.match(container.textContent, /2 dòng lỗi/)
-  // Only the failing rows are listed at first, each with its line number in the file.
-  assert.equal(preview.querySelectorAll('tbody tr').length, 2)
-  assert.match(preview.textContent, /3PD9999.*chưa được gắn với căn hộ/)
+  assert.match(container.textContent, /1 dòng lỗi/)
+  assert.match(container.textContent, /1 mã mới cần chọn căn/)
+  // Only the rows that need something are listed at first, each with its line number in the file.
+  assert.equal(preview().querySelectorAll('tbody tr').length, 2)
+  assert.match(preview().textContent, /3PD9999.*Chọn căn/)
+  assert.match(preview().textContent, /4PD0200.*không hợp lệ/)
   assert.ok(button('Nhập 1 hóa đơn').disabled)
-  assert.ok(button('Tải danh sách lỗi'))
 
-  await upload('ma_khach_hang;so_hoa_don;so_tien\nPD0100;HD-9;452.300\npd 0200;HD-10;1.000.000\n')
+  await upload('ma_khach_hang;so_hoa_don;so_tien\nPD0100;HD-9;452.300\npd 0200;HD-10;1.000.000\nPD9999;HD-11;5000\n')
   assert.doesNotMatch(container.textContent, /\d dòng lỗi/)
+  assert.ok(button('Nhập 2 hóa đơn').disabled)
+  const picker = container.querySelector('select[aria-label="Căn của mã khách hàng PD9999"]')
+  assert.deepEqual([...picker.options].map((o) => o.textContent), ['Chọn căn…', 'Căn B1-0101 · HK-01', 'Căn B1-0102 · HK-02', 'Căn B1-0103 · HK-03'])
+  await setValue(picker, 'o3')
+  await settle()
   assert.match(container.textContent, /B1-0102 · HK-02/)
-  await click(button('Nhập 2 hóa đơn'))
-  const post = requests.find((r) => r.method === 'post')
-  assert.deepEqual(JSON.parse(post.data), { bills: [
+  await click(button('Nhập 3 hóa đơn'))
+
+  const posts = requests.filter((r) => r.method === 'post')
+  assert.deepEqual(posts.map((r) => r.url), ['/service-subscriptions', '/utility-bills/import'])
+  assert.deepEqual(JSON.parse(posts[0].data), { occupancyId: 'o3', providerId: 'evn', customerCode: 'PD9999', validFrom: '2024-01-01', validTo: null })
+  assert.deepEqual(JSON.parse(posts[1].data), { bills: [
     { subscriptionId: 's1', periodId: 'p-dec', providerBillNo: 'HD-9', amount: '452300.00' },
     { subscriptionId: 's2', periodId: 'p-dec', providerBillNo: 'HD-10', amount: '1000000.00' },
+    { subscriptionId: 's9', periodId: 'p-dec', providerBillNo: 'HD-11', amount: '5000.00' },
   ] })
-  assert.ok(post.headers['Idempotency-Key'])
-  assert.match(container.textContent, /Đã nhập 2 hóa đơn/)
-  assert.equal(container.querySelector('[aria-label="Kết quả kiểm tra file"]'), null)
+  assert.ok(posts[1].headers['Idempotency-Key'])
+  assert.match(container.textContent, /Đã nhập 3 hóa đơn/)
+  assert.equal(preview(), null)
 })
 
 test('rows the server rejects are marked on the file lines that were sent', async () => {
@@ -168,7 +181,7 @@ test('rows the server rejects are marked on the file lines that were sent', asyn
       details: [{ field: 'bills[1].amount', message: 'Hóa đơn số HD-10 đã được nhập với số tiền 5.000 đ.' }],
     }, 409),
   })
-  const container = await mount(STEP_3)
+  const container = await mount(STEP_4)
   await upload('ma_khach_hang,so_hoa_don,so_tien\nPD0100,HD-9,1000\nPD0200,HD-10,2000\n')
   await click(button('Nhập 2 hóa đơn'))
   const preview = container.querySelector('[aria-label="Kết quả kiểm tra file"]')
@@ -177,71 +190,49 @@ test('rows the server rejects are marked on the file lines that were sent', asyn
   assert.match(preview.textContent, /^.*3PD0200.*đã được nhập với số tiền 5\.000/)
 })
 
-test('reconciling: start, record what was passed on, then confirm', async () => {
+test('after sending, one action records what residents paid as passed on to the provider', async () => {
   let reconciliation = null
+  const items = (remitted) => [
+    { id: 'i1', reconciliationId: 'r1', utilityBillId: 'b1', billedAmount: '452300.00', collectedAmount: '200000.00', remittedAmount: remitted, note: null },
+    { id: 'i2', reconciliationId: 'r1', utilityBillId: 'b2', billedAmount: '100000.00', collectedAmount: '100000.00', remittedAmount: '100000.00', note: null },
+  ]
   mockApi({
     'GET /reconciliations': (config) => respond(config, page(reconciliation ? [reconciliation] : [])),
     'POST /reconciliations': (config) => {
-      reconciliation = { id: 'r1', providerId: 'evn', periodId: 'p-nov', status: 'DRAFT', createdBy: 'u1', createdAt: '2026-12-01T00:00:00Z', items: [
-        { id: 'i1', reconciliationId: 'r1', utilityBillId: 'b1', billedAmount: '452300.00', collectedAmount: '200000.00', remittedAmount: '0.00', note: null },
-        { id: 'i2', reconciliationId: 'r1', utilityBillId: 'b2', billedAmount: '100000.00', collectedAmount: '100000.00', remittedAmount: '100000.00', note: null },
-      ] }
+      reconciliation = { id: 'r1', providerId: 'evn', periodId: 'p-nov', status: 'DRAFT', createdBy: 'u1', createdAt: '2026-12-01T00:00:00Z', items: items('0.00') }
       return respond(config, reconciliation, 201)
     },
-    'PATCH /reconciliations/r1/items/i1': (config) => respond(config, { ...reconciliation.items[0], ...JSON.parse(config.data) }),
-    'POST /reconciliations/r1/confirm': (config) => respond(config, { ...reconciliation, status: 'CONFIRMED', items: [
-      { ...reconciliation.items[0], remittedAmount: '200000.00' }, reconciliation.items[1],
-    ] }),
+    'POST /reconciliations/r1/remit-collected': (config) => {
+      reconciliation = { ...reconciliation, items: items('200000.00') }
+      return respond(config, reconciliation)
+    },
   })
-  const container = await mount('/thu-ho?tab=doi-soat')
-  // Only periods already sent to residents can be reconciled.
-  assert.deepEqual([...container.querySelectorAll('#utility-period option')].map((o) => o.value), ['p-nov'])
-  assert.match(container.textContent, /2 hóa đơn đã nhập/)
-  await click(button('Bắt đầu đối soát'))
-  assert.deepEqual(JSON.parse(requests.find((r) => r.method === 'post').data), { providerId: 'evn', periodId: 'p-nov' })
-  assert.match(container.textContent, /Còn phải chuyển200\.000/)
-  const rows = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent)
-  assert.match(rows[0], /B1-0101 · HK-01.*PD0100.*HĐ HD-1.*Chưa chuyển đủ/)
-  assert.match(rows[1], /B1-0102 · HK-02.*Khớp/)
-
-  const input = container.querySelector('input[id="remit-i1"]')
-  await setValue(input, '250000')
-  await click(button('Lưu'))
-  assert.match(container.textContent, /Không vượt số đã thu \(200\.000 ₫\)/)
-  assert.equal(requests.filter((r) => r.method === 'patch').length, 0)
-  await setValue(input, '200.000')
-  await click(button('Lưu'))
-  assert.deepEqual(JSON.parse(requests.find((r) => r.method === 'patch').data), { remittedAmount: '200000.00', note: null })
-  assert.match(container.textContent, /Còn phải chuyển0/)
-
-  await click(button('Chốt đối soát'))
-  const dialog = document.querySelector('dialog')
-  assert.match(dialog.textContent, /không sửa được/)
-  await click(dialog.querySelector('button[type="submit"]'))
-  assert.ok(requests.find((r) => r.url === '/reconciliations/r1/confirm').headers['Idempotency-Key'])
-  assert.match(container.textContent, /Đã chốt đối soát/)
-  assert.equal(container.querySelector('input[id="remit-i1"]'), null)
+  const container = await mount('/khoan-thu?ky=KY-2026-11&buoc=5')
+  const table = () => container.querySelector('section[aria-labelledby="remittance-title"]')
+  assert.match(table().textContent, /Điện lực Hà Nội.*552\.300/)
+  await click(button('Ghi đã chuyển tiền'))
+  assert.deepEqual(JSON.parse(requests.find((r) => r.method === 'post' && r.url === '/reconciliations').data), { providerId: 'evn', periodId: 'p-nov' })
+  const dialog = document.querySelector('dialog[aria-labelledby="remit-title"]')
+  assert.match(dialog.textContent, /200\.000 ₫/)
+  assert.match(dialog.textContent, /Cư dân còn nợ 252\.300 ₫/)
+  await click([...dialog.querySelectorAll('button')].find((el) => el.textContent.trim() === 'Ghi đã chuyển'))
+  assert.ok(requests.find((r) => r.url === '/reconciliations/r1/remit-collected').headers['Idempotency-Key'])
+  assert.match(container.textContent, /Đã ghi chuyển 200\.000 ₫ cho Điện lực Hà Nội/)
+  assert.match(table().textContent, /Đã chuyển đủ/)
+  assert.equal(button('Ghi đã chuyển tiền'), undefined)
 })
 
-test('the board only reads; residents and admins cannot open the page', async () => {
+test('the board only reads the bills, the customer codes and the transfers', async () => {
   mockApi()
   const boardAuth = makeAuth('MANAGER', ['provider.read', 'subscription.read', 'utility-bill.read', 'reconciliation.read', 'billing-period.read', 'invoice.read'])
-  const board = await mount('/thu-ho', boardAuth)
-  assert.equal(button('Thêm nhà cung cấp'), undefined)
-  assert.equal(button('Bắt đầu đối soát'), undefined)
-  await act(async () => root.unmount())
-  const bills = await mount('/khoan-thu?ky=KY-2026-11&buoc=3', boardAuth)
+  const bills = await mount('/khoan-thu?ky=KY-2026-11&buoc=4&ma-kh=1', boardAuth)
   assert.equal(bills.querySelector('input[type="file"]'), null)
   assert.match(bills.textContent, /HD-1/)
-  assert.equal(board.querySelector('input[type="file"]'), null)
+  assert.match(bills.textContent, /Nhà cung cấp và mã khách hàng/)
+  assert.match(bills.textContent, /PD0100/)
+  assert.equal(button('Thêm nhà cung cấp'), undefined)
   await act(async () => root.unmount())
-  root = null
-  requests = []
-  for (const auth of [makeAuth('RESIDENT', ['utility-bill.read', 'subscription.read']), makeAuth('ADMIN', ['user.read'])]) {
-    const container = await mount('/thu-ho', auth)
-    assert.match(container.textContent, /không có quyền/i)
-    assert.equal(requests.filter((r) => r.url === '/providers').length, 0)
-    await act(async () => root.unmount())
-    root = null
-  }
+  const sent = await mount('/khoan-thu?ky=KY-2026-11&buoc=5', boardAuth)
+  assert.match(sent.textContent, /Tiền điện nước thu hộ/)
+  assert.equal(button('Ghi đã chuyển tiền'), undefined)
 })

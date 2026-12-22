@@ -113,7 +113,7 @@ function VehicleList({ canWrite }) {
     <div className="user-management-container">
       <PageHeader
         title="Phương tiện"
-        description="Xe gửi tại chung cư theo từng hộ. Phí gửi xe hằng tháng được tính từ danh sách này vào ngày chốt của đợt thu."
+        description="Xe gửi tại chung cư theo từng hộ. Phí gửi xe hằng tháng được tính từ danh sách này vào ngày 01."
         actions={(
           <>
             <button type="button" className="btn btn-secondary min-h-11" onClick={() => setRevision((value) => value + 1)} disabled={loading}>

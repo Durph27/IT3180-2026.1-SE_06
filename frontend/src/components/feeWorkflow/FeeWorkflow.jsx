@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { getAllApartmentsApi, getAllBuildingsApi } from '../../api/apartments'
 import { getBillingPeriodsApi, getInvoicesApi } from '../../api/billing'
 import { apiErrorMessage } from '../../api/errors'
@@ -12,18 +12,19 @@ import { canCreateBilling, monthLabel, periodMonth, periodStatusLabel, previousP
 import { parseStep, PERIOD_STATUS_TONE as STATUS_TONE, resumeStep, stepStates } from '../../utils/feeWorkflowUtils'
 import { AlertTriangleIcon, ArrowLeftIcon, CheckCircleIcon } from '../Icons'
 import StatusBadge from '../StatusBadge'
-import ExtrasStep from './ExtrasStep'
 import FeeRatesStep from './FeeRatesStep'
 import InvoicesStep from './InvoicesStep'
+import MaintenanceStep from './MaintenanceStep'
 import PeriodList from './PeriodList'
 import PeriodStep from './PeriodStep'
+import UtilityStep from './UtilityStep'
 import WorkflowStepper from './WorkflowStepper'
 
 const orEmpty = (allowed, load) => (allowed ? load() : Promise.resolve([]))
 
 /**
- * "Thu phí" for staff: the list of billing periods, and for one period the four steps
- * Đợt thu → Phí định kỳ → Khoản phát sinh → Phiếu báo phí. The period and the step live in the
+ * "Thu phí" for staff: the list of billing periods, and for one period the five steps
+ * Đợt thu → Phí định kỳ → Phí bảo trì → Điện nước → Phiếu báo phí. The period and the step live in the
  * address (?ky=KY-2026-12&buoc=3), so Back, a refresh or a shared link land on the same screen.
  */
 export default function FeeWorkflow() {
@@ -40,6 +41,11 @@ export default function FeeWorkflow() {
     collectMaintenance: hasPermission('maintenance-round.write') && hasPermission('fee-type.write'),
     utilities: hasPermission('provider.read') && hasPermission('utility-bill.read'),
     importUtilities: hasPermission('utility-bill.write'),
+    writeProviders: hasPermission('provider.write'),
+    readCodes: hasPermission('subscription.read'),
+    writeCodes: hasPermission('subscription.write'),
+    readRemittance: hasPermission('reconciliation.read'),
+    writeRemittance: hasPermission('reconciliation.write'),
     recordPayment: hasPermission('payment.record'),
     writeInvoice: hasPermission('invoice.write'),
     cancelInvoice: hasPermission('invoice.cancel') || hasPermission('invoice.write'),
@@ -148,11 +154,23 @@ export default function FeeWorkflow() {
     )
   }
 
+  // A step without a period (e.g. the maintenance fund link) opens it on the newest draft, or on
+  // the newest period when every month has been sent.
+  if (!code && requestedStep > 1) {
+    const newest = [...data.periods].sort((a, b) => b.startDate.localeCompare(a.startDate))
+    const target = newest.find((row) => row.status === 'DRAFT') ?? newest[0]
+    if (target) {
+      const next = new URLSearchParams(searchParams)
+      next.set('ky', target.code)
+      return <Navigate to={`?${next}`} replace />
+    }
+  }
+
   if (!inWorkflow) {
     return (
       <div className="flex flex-col gap-6">
         {banners}
-        <PeriodList data={data} canWrite={can.write} onOpen={open} />
+        <PeriodList data={data} canWrite={can.write} onOpen={open} onDeleted={notify} />
       </div>
     )
   }
@@ -196,8 +214,9 @@ export default function FeeWorkflow() {
       <section aria-labelledby="workflow-step-title" className="flex flex-col gap-5">
         {step === 1 && <PeriodStep {...stepProps} />}
         {step === 2 && <FeeRatesStep {...stepProps} />}
-        {step === 3 && <ExtrasStep {...stepProps} />}
-        {step === 4 && <InvoicesStep {...stepProps} />}
+        {step === 3 && <MaintenanceStep {...stepProps} />}
+        {step === 4 && <UtilityStep {...stepProps} />}
+        {step === 5 && <InvoicesStep {...stepProps} />}
       </section>
     </div>
   )

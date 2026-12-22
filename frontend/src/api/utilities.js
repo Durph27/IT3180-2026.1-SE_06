@@ -70,12 +70,8 @@ export async function createReconciliationApi({ providerId, periodId }) {
   return data
 }
 
-export async function updateReconciliationItemApi(reconciliationId, itemId, { remittedAmount, note = null }) {
-  const { data } = await api.patch(`/reconciliations/${reconciliationId}/items/${itemId}`, { remittedAmount, note })
-  return data
-}
-
-export async function confirmReconciliationApi(reconciliationId, { idempotencyKey }) {
-  const { data } = await api.post(`/reconciliations/${reconciliationId}/confirm`, null, { headers: { 'Idempotency-Key': idempotencyKey } })
+/** Records that everything residents paid so far was passed on; pressed again after later payments. */
+export async function remitCollectedApi(reconciliationId, { idempotencyKey }) {
+  const { data } = await api.post(`/reconciliations/${reconciliationId}/remit-collected`, null, { headers: { 'Idempotency-Key': idempotencyKey } })
   return data
 }

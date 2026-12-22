@@ -46,6 +46,7 @@ public class UtilityService {
         if (path.startsWith("/utility-bills")) return importBill(b);
         if (id == null) return createReconciliation(b, actor);
         if (path.endsWith("/confirm")) return confirm(id, actor);
+        if (path.endsWith("/remit-collected")) return remitCollected(id, actor);
         return updateItem(id, ids.get("itemId"), b);
     }
 
@@ -247,6 +248,20 @@ public class UtilityService {
         changes.put("collectedAmount", money(collected));
         if (b.containsKey("note")) changes.put("note", b.get("note") == null || text(b, "note").isEmpty() ? null : b.get("note"));
         return db.update("ReconciliationItem", itemId, changes);
+    }
+
+    /**
+     * Records that everything residents have paid so far was passed on to the provider. Pressed again
+     * after later payments, it brings the remitted figures up to the new collected ones.
+     */
+    private Map<String, Object> remitCollected(String id, Actor actor) {
+        var reconciliation = db.get("Reconciliation", id);
+        state("DRAFT".equals(reconciliation.get("status")));
+        for (var item : db.where("ReconciliationItem", "reconciliationId", id)) {
+            String collected = money(views.utilityCollected(item.get("utilityBillId")));
+            db.update("ReconciliationItem", item.get("id"), map("collectedAmount", collected, "remittedAmount", collected));
+        }
+        return views.decorate("Reconciliation", reconciliation, actor);
     }
 
     /** Freezes the collected figures as of now; payments recorded later show as not yet remitted. */

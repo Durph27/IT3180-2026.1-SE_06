@@ -16,7 +16,7 @@ import { AlertTriangleIcon, CheckCircleIcon, FileTextIcon } from '../Icons'
 const PAGE_SIZE = 20
 
 /** The provider's bills imported into one billing period, and the upload of new ones (UC-44). */
-export default function UtilityBillsTab({ provider, period, context, canWrite, onChanged }) {
+export default function UtilityBillsTab({ provider, period, context, canWrite, onChanged, onCodesChanged }) {
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState({ revision: -1, bills: [], billedIds: new Set(), error: '' })
   const [page, setPage] = useState(0)
@@ -80,11 +80,13 @@ export default function UtilityBillsTab({ provider, period, context, canWrite, o
           provider={provider}
           providers={context.providers}
           period={period}
-          subscriptions={context.subscriptions}
+          context={context}
           existingBills={data.bills}
-          placeOf={context.placeOf}
           disabled={loading || Boolean(data.error)}
           onImported={(result) => {
+            // New customer codes were saved (also when the import itself then failed).
+            onCodesChanged?.()
+            if (!result) return
             setNotice(result.createdCount > 0
               ? `Đã nhập ${result.createdCount} hóa đơn${result.duplicateCount ? `, bỏ qua ${result.duplicateCount} hóa đơn đã có` : ''}.`
               : `Không có hóa đơn mới; ${result.duplicateCount} hóa đơn đã được nhập trước đó.`)

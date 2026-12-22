@@ -20,8 +20,7 @@ import FamilyPage from './pages/FamilyPage'
 import BillingPage from './pages/BillingPage'
 import PaymentPage from './pages/PaymentPage'
 import ReportsPage from './pages/ReportsPage'
-import AdhocFeesPage from './pages/AdhocFeesPage'
-import UtilityPage from './pages/UtilityPage'
+import VoluntaryFundsPage from './pages/VoluntaryFundsPage'
 import { useNoticeSummary } from './hooks/useNoticeSummary'
 import NoticesPage from './pages/NoticesPage'
 import TicketsPage from './pages/TicketsPage'
@@ -29,7 +28,7 @@ import RoleGuard from './components/RoleGuard'
 import ForbiddenView from './components/ForbiddenView'
 import NotFoundView from './components/NotFoundView'
 import { ROLE_PERMISSIONS } from './auth/rbac'
-import { ROUTES } from './routes'
+import { MAINTENANCE_PAGE, ROUTES } from './routes'
 import { STAFF_ROLES } from './utils/billingUtils'
 import './App.css'
 
@@ -44,8 +43,7 @@ const PAGE_TITLES = {
   [ROUTES.family]: 'Hộ gia đình',
   [ROUTES.residenceChanges]: 'Tạm trú, tạm vắng',
   [ROUTES.vehicles]: 'Phương tiện',
-  [ROUTES.adhocFees]: 'Quỹ & đóng góp',
-  [ROUTES.utilities]: 'Thu hộ',
+  [ROUTES.voluntaryFunds]: 'Quỹ tự nguyện',
   [ROUTES.users]: 'Quản lý tài khoản',
   [ROUTES.notices]: 'Thông báo',
   [ROUTES.sentNotices]: 'Thông báo đã gửi',
@@ -53,17 +51,14 @@ const PAGE_TITLES = {
   [ROUTES.tickets]: 'Phản ánh',
 }
 
-// /quy-bao-tri?quy=… keeps working: same fund, now on the maintenance tab of "Quỹ & đóng góp".
-function LegacyMaintenanceRedirect() {
+// The old funds pages: the maintenance fund (and /quy-bao-tri?quy=…) is now in step 3 of
+// "Thu phí", voluntary campaigns on "Quỹ tự nguyện".
+function LegacyFundsRedirect({ maintenance = false }) {
   const { search } = useLocation()
   const params = new URLSearchParams(search)
-  params.set('tab', 'bao-tri')
-  return <Navigate to={`${ROUTES.adhocFees}?${params}`} replace />
-}
-
-function KeepQueryRedirect({ to }) {
-  const { search } = useLocation()
-  return <Navigate to={`${to}${search}`} replace />
+  if (!maintenance && params.get('tab') !== 'bao-tri') return <Navigate to={ROUTES.voluntaryFunds} replace />
+  const fund = params.get('quy')
+  return <Navigate to={`${MAINTENANCE_PAGE}${fund ? `&quy=${encodeURIComponent(fund)}` : ''}`} replace />
 }
 
 function AppContent() {
@@ -186,13 +181,15 @@ function Workspace({ onLogout }) {
               <Route path={ROUTES.billing} element={<BillingPage onBack={goToOverview} />} />
               <Route path={ROUTES.payments} element={<PaymentPage onBack={goToOverview} />} />
               <Route path={ROUTES.reports} element={<ReportsPage onBack={goToOverview} />} />
-              <Route path={ROUTES.adhocFees} element={<AdhocFeesPage onBack={goToOverview} />} />
-              <Route path={ROUTES.utilities} element={<UtilityPage onBack={goToOverview} />} />
-              <Route path={ROUTES.maintenanceFunds} element={<LegacyMaintenanceRedirect />} />
+              <Route path={ROUTES.voluntaryFunds} element={<VoluntaryFundsPage onBack={goToOverview} />} />
+              <Route path={ROUTES.adhocFees} element={<LegacyFundsRedirect />} />
+              {/* "Thu hộ" is part of "Thu phí": bills and customer codes in step 4, transfers in step 5. */}
+              <Route path={ROUTES.utilities} element={<Navigate to={`${ROUTES.billing}?buoc=4&ma-kh=1`} replace />} />
+              <Route path={ROUTES.maintenanceFunds} element={<LegacyFundsRedirect maintenance />} />
               {/* Earlier names of the fee pages. */}
               <Route path="/phi-co-dinh" element={<Navigate to={ROUTES.billing} replace />} />
-              <Route path="/phi-dot-xuat" element={<KeepQueryRedirect to={ROUTES.adhocFees} />} />
-              <Route path="/phi-phat-sinh" element={<KeepQueryRedirect to={ROUTES.adhocFees} />} />
+              <Route path="/phi-dot-xuat" element={<LegacyFundsRedirect />} />
+              <Route path="/phi-phat-sinh" element={<LegacyFundsRedirect />} />
               <Route path="*" element={<NotFoundView />} />
             </Routes>
           </RoleGuard>

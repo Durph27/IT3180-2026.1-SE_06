@@ -169,11 +169,14 @@ class UtilityBillTests {
         assertThat(late.status()).isEqualTo(422);
         assertThat(text(objects(late.body().get("details")).getFirst(), "message")).contains("không hiệu lực");
 
-        // Leaving the apartment requires closing its customer codes first.
+        // Leaving the apartment ends its customer codes the same day, but not before a month they were billed in.
+        var tooEarly = call("POST", "/occupancies/" + home.occupancy() + "/end", map("validTo", today().toString()), admin, null);
+        assertThat(tooEarly.status()).isEqualTo(422);
+        assertThat(text(tooEarly.body(), "message")).contains("đã có hóa đơn tháng");
         String leave = today().plusDays(10).toString();
-        assertThat(call("POST", "/occupancies/" + home.occupancy() + "/end", map("validTo", leave), admin, null).status()).isEqualTo(422);
-        assertThat(call("PATCH", "/service-subscriptions/" + id(sub), map("validTo", leave), admin, null).status()).isEqualTo(200);
-        assertThat(call("POST", "/occupancies/" + home.occupancy() + "/end", map("validTo", leave), admin, null).status()).isEqualTo(200);
+        var left = call("POST", "/occupancies/" + home.occupancy() + "/end", map("validTo", leave), admin, null);
+        assertThat(left.status()).as(left.body().toString()).isEqualTo(200);
+        assertThat(db.get("ServiceSubscription", id(sub)).get("validTo").toString()).isEqualTo(leave);
     }
 
     @Test void importedBillsAreBilledOnceAndReconciledWithTheProvider() throws Exception {
@@ -230,6 +233,10 @@ class UtilityBillTests {
                 "paidAt", Instant.now().minusSeconds(4).toString(), "allocations", List.of(map("invoiceLineId", id(powerLine), "amount", "100000.00"))));
         assertThat(objects(call("GET", "/reconciliations/" + reconciliation, null, admin, null).body().get("items")).getFirst())
                 .containsEntry("collectedAmount", "300000.00");
+        // One action records that everything collected so far went to the provider.
+        var settled = call("POST", "/reconciliations/" + reconciliation + "/remit-collected", null, admin, unique());
+        assertThat(settled.status()).as(settled.body().toString()).isEqualTo(200);
+        assertThat(objects(settled.body().get("items")).getFirst()).containsEntry("collectedAmount", "300000.00").containsEntry("remittedAmount", "300000.00");
         var confirmed = call("POST", "/reconciliations/" + reconciliation + "/confirm", null, admin, unique());
         assertThat(confirmed.status()).as(confirmed.body().toString()).isEqualTo(200);
         assertThat(confirmed.body()).containsEntry("status", "CONFIRMED");
