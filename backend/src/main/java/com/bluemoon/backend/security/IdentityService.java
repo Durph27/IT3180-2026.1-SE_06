@@ -27,14 +27,36 @@ public class IdentityService {
     public Actor actor(String id) {
         var user=db.get("AppUser",id);
         if (!"ACTIVE".equals(user.get("status"))) throw new ApiException(401,"AUTHENTICATION_FAILED","Xác thực thất bại.");
-        Set<String> roles=new HashSet<>(db.jdbc().queryForList("SELECT r.code FROM app_role r JOIN user_role ur ON ur.role_id=r.id WHERE ur.user_id=?",String.class,UUID.fromString(id)));
-        Set<String> perms=new HashSet<>(db.jdbc().queryForList("SELECT DISTINCT p.code FROM app_permission p JOIN role_permission rp ON rp.permission_id=p.id JOIN user_role ur ON ur.role_id=rp.role_id WHERE ur.user_id=?",String.class,UUID.fromString(id)));
-        Set<String> households=new HashSet<>();
-        if(user.get("residentId")!=null) for(var m:db.where("HouseholdMember","residentId",user.get("residentId"))) if(active(m,today())) households.add(text(m,"householdId"));
+        Set<String> roles = new HashSet<>(), perms = new HashSet<>(), households = new HashSet<>();
+        UUID userId = UUID.fromString(id);
+        Object residentId = user.get("residentId");
+        LocalDate at = today();
+        // A single bounded query for fresh grants and scope; no permission cache.
+        // Keep empty roles/permissions/households independent, so none masks another.
+        db.jdbc().query("""
+            SELECT 'role' AS claim_kind, r.code AS claim_value
+            FROM app_role r JOIN user_role ur ON ur.role_id = r.id WHERE ur.user_id = ?
+            UNION ALL
+            SELECT 'permission', p.code
+            FROM app_permission p JOIN role_permission rp ON rp.permission_id = p.id
+            JOIN user_role ur ON ur.role_id = rp.role_id WHERE ur.user_id = ?
+            UNION ALL
+            SELECT 'household', CAST(m.household_id AS VARCHAR(36))
+            FROM household_member m WHERE m.resident_id = ?
+                AND m.valid_from <= ? AND (m.valid_to IS NULL OR m.valid_to > ?)
+            """, rs -> {
+                String value = rs.getString("claim_value");
+                switch (rs.getString("claim_kind")) {
+                    case "role" -> roles.add(value);
+                    case "permission" -> perms.add(value);
+                    case "household" -> households.add(value);
+                    default -> throw new IllegalStateException("Unknown identity claim");
+                }
+            }, userId, userId, residentId == null ? null : UUID.fromString(residentId.toString()), at, at);
         user.remove("passwordHash"); return new Actor(user,roles,perms,households);
     }
     public Map<String,Object> profile(Actor actor) {
-        var roles=db.jdbc().queryForList("SELECT role_id FROM user_role WHERE user_id=?",UUID.class,UUID.fromString(actor.id())).stream().map(id->db.get("Role",id)).toList();
+        var roles=db.query("Role", " WHERE id IN (SELECT role_id FROM user_role WHERE user_id=?) ORDER BY id", UUID.fromString(actor.id()));
         return map("user",actor.user(),"roles",roles,"permissions",new TreeSet<>(actor.permissions()),"householdIds",new TreeSet<>(actor.households()));
     }
     public Actor authenticate(String authorization) {

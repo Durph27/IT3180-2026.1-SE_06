@@ -1,20 +1,8 @@
 import { api } from './client'
-
-async function fetchAll(path, params, signal) {
-  const rows = []
-  let page = 0
-  let totalPages = 1
-  do {
-    const { data } = await api.get(path, { params: { ...params, page, size: 100 }, signal })
-    rows.push(...(data.content ?? []))
-    totalPages = data.totalPages ?? 1
-    page += 1
-  } while (page < totalPages)
-  return rows
-}
+import { fetchResidenceList } from './residenceLists.js'
 
 export function getAllHouseholdsApi(signal) {
-  return fetchAll('/households', { sort: 'code,asc' }, signal)
+  return fetchResidenceList('/households', { sort: 'code,asc' }, signal)
 }
 
 export async function getOpenHouseholdsApi(signal) {
@@ -22,7 +10,7 @@ export async function getOpenHouseholdsApi(signal) {
 }
 
 export function getActiveOccupanciesApi(at, signal) {
-  return fetchAll('/occupancies', { at }, signal)
+  return fetchResidenceList('/occupancies', { at }, signal)
 }
 
 /** Apartments one household occupies on `at`: a handful of rows, unlike the building-wide list. */

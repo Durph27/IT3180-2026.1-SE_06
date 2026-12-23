@@ -1,4 +1,5 @@
 import { api } from './client'
+import { fetchResidenceList } from './residenceLists.js'
 
 async function fetchAll(path, params, signal) {
   const rows = []
@@ -25,7 +26,7 @@ export async function createProviderApi({ code, name, serviceType, contact = nul
 }
 
 export function getAllOccupanciesApi(signal) {
-  return fetchAll('/occupancies', {}, signal)
+  return fetchResidenceList('/occupancies', {}, signal)
 }
 
 export function getAllSubscriptionsApi(params = {}, signal) {

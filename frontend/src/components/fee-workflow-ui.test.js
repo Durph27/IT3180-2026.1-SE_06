@@ -25,6 +25,7 @@ after(() => server.close())
 const { AuthContext } = await server.ssrLoadModule('/src/context/AuthContext.js')
 const { default: BillingPage } = await server.ssrLoadModule('/src/pages/BillingPage.jsx')
 const { api } = await server.ssrLoadModule('/src/api/client.js')
+const { fetchResidenceList } = await server.ssrLoadModule('/src/api/residenceLists.js')
 const { canAccess, hasRole, ROLE_PERMISSIONS } = await server.ssrLoadModule('/src/auth/rbac.js')
 
 const NOV = { id: 'p-nov', code: 'KY-2026-11', startDate: '2026-11-01', endDate: '2026-11-30', snapshotDate: '2026-11-25', dueDate: '2026-12-10', status: 'ISSUED' }
@@ -130,6 +131,55 @@ async function click(element) {
 const button = (text) => [...document.querySelectorAll('button')].find((el) => el.textContent.trim().startsWith(text))
 const stepper = () => document.querySelector('nav[aria-label="Các bước lập đợt thu"]')
 const currentStep = () => stepper().querySelector('[aria-current="step"]').textContent
+
+test('full residence lists need three requests for 1200 rows, and fall back only for the old size limit', async () => {
+  const source = Array.from({ length: 1200 }, (_, id) => ({ id }))
+  let legacy = false
+  api.defaults.adapter = async (config) => {
+    requests.push(config)
+    const { page: index, size } = config.params
+    if (legacy && size > 100) return respond(config, { message: 'size ngoài giới hạn.' }, 400)
+    return respond(config, { content: source.slice(index * size, (index + 1) * size), totalPages: Math.ceil(source.length / size) })
+  }
+  assert.deepEqual(await fetchResidenceList('/apartments'), source)
+  assert.deepEqual(requests.map((request) => request.params.page), [0, 1, 2])
+  legacy = true
+  requests.length = 0
+  assert.deepEqual(await fetchResidenceList('/apartments'), source)
+  assert.equal(requests.length, 13)
+  assert.equal(requests[0].params.size, 500)
+  assert.ok(requests.slice(1).every((request) => request.params.size === 100))
+})
+
+test('the period list and new-period form do not fetch the residence directory or fee catalog', async () => {
+  const container = await mount('/khoan-thu')
+  assert.match(container.textContent, /Đợt thu đã gửi cư dân/)
+  const heavy = ['/apartments', '/occupancies', '/households', '/buildings', '/fee-types', '/maintenance-funds']
+  assert.ok(requests.every((request) => !heavy.includes(request.url)))
+  requests.length = 0
+  await click(button('Tạo đợt thu mới'))
+  assert.match(currentStep(), /Bước 1:/)
+  assert.ok(requests.every((request) => !heavy.includes(request.url)))
+  assert.ok(requests.every((request) => request.url !== '/invoices'))
+})
+
+test('step 2 shares its fee catalog and skips the residence directory', async () => {
+  state.periods = [NOV, DEC]
+  await mount('/khoan-thu?ky=KY-2026-12&buoc=2')
+  assert.match(currentStep(), /Bước 2:/)
+  assert.equal(requests.filter((request) => request.url === '/fee-types').length, 1)
+  assert.ok(requests.every((request) => !['/apartments', '/occupancies', '/households', '/buildings'].includes(request.url)))
+})
+
+test('invoice step fetches the residence directory using larger bounded pages', async () => {
+  state.periods = [NOV, DEC]
+  state.invoices = [invoice()]
+  await mount('/khoan-thu?ky=KY-2026-12&buoc=5')
+  assert.match(currentStep(), /Bước 5:/)
+  for (const url of ['/apartments', '/occupancies', '/households', '/buildings']) {
+    assert.equal(requests.find((request) => request.url === url)?.params?.size, 500)
+  }
+})
 
 test('a new month asks only for the month and the due date, then goes on to the price list', async () => {
   const container = await mount('/khoan-thu')
