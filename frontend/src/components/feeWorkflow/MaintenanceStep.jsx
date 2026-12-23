@@ -91,7 +91,7 @@ export default function MaintenanceStep({ period, data, can, reload, notify, onS
   if (!can.maintenance) {
     return (
       <>
-        <StepHeader number={3} title="Phí bảo trì" />
+        <StepHeader number={3} title="Phí phát sinh" />
         <p className="alert alert-info m-0">Bạn không có quyền xem quỹ bảo trì.</p>
         <StepFooter onBack={() => onStep(2)} backLabel="Phí định kỳ" onNext={() => onStep(4)} nextLabel="Tiếp tục: Điện nước" />
       </>
@@ -100,7 +100,7 @@ export default function MaintenanceStep({ period, data, can, reload, notify, onS
 
   return (
     <>
-      <StepHeader number={3} title="Phí bảo trì" />
+      <StepHeader number={3} title="Phí phát sinh" />
       <ThisMonth period={period} data={data} can={can} notify={notify} />
 
       <details className={`${STEP_CARD} group`} open={ledgerOpen} onToggle={(event) => setLedgerOpen(event.currentTarget.open)}>

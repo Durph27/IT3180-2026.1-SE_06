@@ -8,7 +8,7 @@ import { GENERATED_BASES, isMaintenanceFeeType, rateActiveAt, toCents } from './
 export const WORKFLOW_STEPS = Object.freeze([
   { number: 1, label: 'Đợt thu' },
   { number: 2, label: 'Phí định kỳ' },
-  { number: 3, label: 'Phí bảo trì' },
+  { number: 3, label: 'Phí phát sinh' },
   { number: 4, label: 'Điện nước' },
   { number: 5, label: 'Phiếu báo phí' },
 ])

@@ -36,7 +36,7 @@ export default function FeeRatesStep({ period, data, can, reload, onStep }) {
         onBack={() => onStep(1)}
         backLabel="Đợt thu"
         onNext={() => onStep(3)}
-        nextLabel={draft ? 'Giá đã đúng, tiếp tục' : 'Tiếp tục: Phí bảo trì'}
+        nextLabel={draft ? 'Giá đã đúng, tiếp tục' : 'Tiếp tục: Phí phát sinh'}
       />
     </>
   )

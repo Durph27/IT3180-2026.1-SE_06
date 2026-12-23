@@ -14,7 +14,7 @@ export function StepHeader({ number, title, children }) {
 
 /**
  * Previous / next at the end of every step. The next button names where it goes ("Tiếp tục:
- * Phí bảo trì") so nobody has to guess what comes after.
+ * Phí phát sinh") so nobody has to guess what comes after.
  */
 export function StepFooter({ onBack, backLabel, onNext, nextLabel, nextDisabled = false, children }) {
   return (

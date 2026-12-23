@@ -111,7 +111,7 @@ export default function UtilityStep({ period, can, reload, onStep }) {
           )}
         </>
       )}
-      <StepFooter onBack={() => onStep(3)} backLabel="Phí bảo trì" onNext={() => onStep(5)} nextLabel="Tiếp tục: Phiếu báo phí" />
+      <StepFooter onBack={() => onStep(3)} backLabel="Phí phát sinh" onNext={() => onStep(5)} nextLabel="Tiếp tục: Phiếu báo phí" />
     </>
   )
 }
