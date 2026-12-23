@@ -1,4 +1,5 @@
 import { api } from './client.js'
+import { fetchResidenceList } from './residenceLists.js'
 import { generateIdempotencyKey } from './billing.js'
 
 async function fetchAll(path, params = {}, signal) {
@@ -61,7 +62,7 @@ export async function recordMaintenanceExpenseApi(fundId, payload, idempotencyKe
 }
 
 export function getAllOccupanciesApi(signal) {
-  return fetchAll('/occupancies', {}, signal)
+  return fetchResidenceList('/occupancies', {}, signal)
 }
 
 export function getPostedPaymentsApi(signal) {

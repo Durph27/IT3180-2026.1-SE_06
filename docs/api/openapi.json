@@ -326,7 +326,7 @@
             "$ref": "#/components/parameters/Page"
           },
           {
-            "$ref": "#/components/parameters/Size"
+            "$ref": "#/components/parameters/ResidenceSize"
           },
           {
             "$ref": "#/components/parameters/Sort"
@@ -627,7 +627,7 @@
             "$ref": "#/components/parameters/Page"
           },
           {
-            "$ref": "#/components/parameters/Size"
+            "$ref": "#/components/parameters/ResidenceSize"
           },
           {
             "$ref": "#/components/parameters/Sort"
@@ -948,7 +948,7 @@
             "$ref": "#/components/parameters/Page"
           },
           {
-            "$ref": "#/components/parameters/Size"
+            "$ref": "#/components/parameters/ResidenceSize"
           },
           {
             "$ref": "#/components/parameters/Sort"
@@ -1251,7 +1251,7 @@
             "$ref": "#/components/parameters/Page"
           },
           {
-            "$ref": "#/components/parameters/Size"
+            "$ref": "#/components/parameters/ResidenceSize"
           },
           {
             "$ref": "#/components/parameters/Sort"
@@ -17293,7 +17293,7 @@
           "size": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 500
           },
           "totalElements": {
             "type": "integer",
@@ -17330,7 +17330,7 @@
           "size": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 500
           },
           "totalElements": {
             "type": "integer",
@@ -17367,7 +17367,7 @@
           "size": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 500
           },
           "totalElements": {
             "type": "integer",
@@ -17404,7 +17404,7 @@
           "size": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 500
           },
           "totalElements": {
             "type": "integer",
@@ -19234,6 +19234,16 @@
           "pattern": "^[A-Za-z0-9._:-]+$"
         },
         "description": "Khóa duy nhất cho một lệnh; retry cùng user, route và payload trả lại kết quả ban đầu; payload khác trả 409."
+      },
+      "ResidenceSize": {
+        "name": "size",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 20
+        }
       }
     },
     "responses": {

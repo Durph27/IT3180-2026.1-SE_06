@@ -29,7 +29,7 @@ export default function FeeRatesStep({ period, data, can, reload, onStep }) {
       )}
 
       {can.fees
-        ? <FeeTableTab at={period.snapshotDate} readOnly={!draft} onChanged={reload} />
+        ? <FeeTableTab externalCatalog={data} at={period.snapshotDate} readOnly={!draft} onChanged={reload} />
         : <p className="alert alert-info m-0">Bạn không có quyền xem bảng phí.</p>}
 
       <StepFooter

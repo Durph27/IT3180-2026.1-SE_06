@@ -235,11 +235,21 @@ test('StrictMode restore remains valid and unmounted providers remove API callba
   assert.equal(current.isAuthenticated, true)
 })
 
+// Route modules load asynchronously; wait for the actual page, not a fixed sleep.
+async function waitForRoute() {
+  for (let i = 0; i < 100; i += 1) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    if (!document.body.textContent.includes('Đang mở trang…')) return
+  }
+  assert.fail('Route did not finish loading')
+}
+
 const renderApp = async () => {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () => root.render(h(App)))
+  await waitForRoute()
 }
 const currentPath = () => `${window.location.pathname}${window.location.search}`
 const submitLogin = async (username) => {
@@ -252,6 +262,7 @@ const submitLogin = async (username) => {
     }
   })
   await act(async () => document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await waitForRoute()
 }
 const buttonWithText = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text))
 const accountAction = async (text) => {
@@ -301,8 +312,10 @@ test('workspace tab and password dialog reset after logout and a new resident lo
   document.body.append(container)
   root = createRoot(container)
   await act(async () => root.render(h(App)))
+  await waitForRoute()
   const users = [...document.querySelectorAll('main a, main button')].find((b) => b.textContent.includes('Quản lý tài khoản'))
   await act(async () => users.click())
+  await waitForRoute()
   assert.match(document.body.textContent, /Quản lý Tài khoản Hệ thống/)
   await accountAction('Đổi mật khẩu')
   assert.ok(document.querySelector('dialog[open]'))

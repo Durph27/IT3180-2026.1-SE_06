@@ -454,6 +454,45 @@ class SprintOneTests {
         assertThat((List<Object>)snapshot.get("apartmentCodes")).containsExactly((Object)text(call("GET","/apartments/"+home.apartment(),null,admin,null).body(),"code"));
         assertThat(call("GET","/invoices?householdId="+home.household(),null,admin,null).body().get("totalElements")).isEqualTo(0);
     }
+    @Test void invoiceListTotalsMatchDetailAcrossPaymentsAndScope() throws Exception {
+        var bill = draft();
+        var person = resident();
+        member(bill.home(), person, true);
+        var viewer = token(user("RESIDENT", id(person)));
+        issue(bill);
+        var posted = call("POST", "/payments", payment(bill, "300.00"), admin, unique());
+        assertThat(posted.status()).isEqualTo(201);
+        var other = draft();
+        String path = "/invoices?periodId=" + bill.period() + "&householdId=" + bill.home().household()
+                + "&size=1&sort=outstandingAmount,desc";
+        var listed = call("GET", path, null, viewer, null);
+        assertThat(listed.status()).isEqualTo(200);
+        assertThat(listed.body()).containsEntry("totalElements", 1).containsEntry("totalPages", 1);
+        var detail = call("GET", "/invoices/" + bill.invoice(), null, viewer, null).body();
+        assertThat(objects(listed.body().get("content"))).singleElement().satisfies(row ->
+                assertThat(row).isEqualTo(detail).containsEntry("totalAmount", "800.00")
+                        .containsEntry("paidAmount", "300.00").containsEntry("outstandingAmount", "500.00"));
+        assertThat(call("GET", "/invoices?periodId=" + other.period(), null, viewer, null).body()).containsEntry("totalElements", 0);
+        assertThat(call("GET", path + "&page=1", null, viewer, null).body()).containsEntry("totalElements", 1);
+        assertThat(call("GET", "/invoices?sort=lines,asc", null, viewer, null).status()).isEqualTo(400);
+        assertThat(call("POST", "/payments/" + id(posted.body()) + "/void", map("reason", "Sửa chứng từ"), admin, unique()).status()).isEqualTo(200);
+        var after = call("GET", path, null, viewer, null);
+        assertThat(objects(after.body().get("content"))).singleElement().satisfies(row ->
+                assertThat(row).containsEntry("paidAmount", "0.00").containsEntry("outstandingAmount", "800.00"));
+    }
+
+    @Test void largerResidencePageIsBoundedAndOtherEndpointsKeepTheirLimit() throws Exception {
+        for (String endpoint : List.of("/apartments", "/households", "/occupancies")) {
+            var response = call("GET", endpoint + "?page=0&size=500", null, admin, null);
+            assertThat(response.status()).as(endpoint).isEqualTo(200);
+            assertThat(response.body()).containsEntry("size", 500);
+            assertThat(objects(response.body().get("content"))).hasSize(500);
+            assertThat(call("GET", endpoint + "?size=501", null, admin, null).status()).isEqualTo(400);
+        }
+        assertThat(call("GET", "/buildings?size=500", null, admin, null).status()).isEqualTo(200);
+        assertThat(call("GET", "/invoices?size=101", null, admin, null).status()).isEqualTo(400);
+    }
+
     @Test void receiptSnapshotIsImmutableAndPdfShowsVietnameseAndVoidMark()throws Exception {
         var bill=draft();var r=resident();member(bill.home(),r,true);issue(bill);
         var payment=call("POST","/payments",payment(bill,"800.00"),admin,unique()).body();

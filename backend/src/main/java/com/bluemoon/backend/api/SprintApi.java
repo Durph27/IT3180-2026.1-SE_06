@@ -1,6 +1,7 @@
 package com.bluemoon.backend.api;
 
 import com.bluemoon.backend.repository.DomainStore;
+import com.bluemoon.backend.repository.InvoiceListRepository;
 import com.bluemoon.backend.repository.ResidenceListRepository;
 import com.bluemoon.backend.security.*;
 import com.bluemoon.backend.service.*;
@@ -27,16 +28,18 @@ public class SprintApi {
     private final RegistrationService registrations;
     private final ResourceViews views;
     private final ResidenceListRepository residenceLists;
+    private final InvoiceListRepository invoiceLists;
     private final List<FeatureHandler> handlers;
     private final TransactionTemplate tx;
     private final AuditContextService auditContext;
     private final AuditLogService auditLogs;
     public SprintApi(Contract contract, DomainStore db, IdentityService identities, RegistrationService registrations, ResourceViews views,
                      List<FeatureHandler> handlers, PlatformTransactionManager manager, AuditContextService auditContext,
-                     ResidenceListRepository residenceLists,
+                     ResidenceListRepository residenceLists, InvoiceListRepository invoiceLists,
                      AuditLogService auditLogs) {
         this.auditContext = auditContext;
         this.residenceLists = residenceLists;
+        this.invoiceLists = invoiceLists;
         this.auditLogs = auditLogs;
         this.contract=contract; this.db=db; this.identities=identities; this.registrations=registrations; this.views=views;
         this.handlers=handlers; this.tx=new TransactionTemplate(manager);
@@ -129,6 +132,7 @@ public class SprintApi {
             if(path.endsWith("/members")){views.get("Household",id,actor);return views.list("HouseholdMember",db.where("HouseholdMember","householdId",id),query,actor);}
             if(path.endsWith("/rates")){views.get("FeeType",id,actor);return views.list("FeeRate",db.where("FeeRate","feeTypeId",id),query,actor);}
             if(path.endsWith("/contributions")){views.get("ContributionCampaign",id,actor);return views.list("Contribution",db.where("Contribution","campaignId",id),query,actor);}
+            if (id == null && "Invoice".equals(model)) return invoiceLists.list(query, actor);
             if (id == null && ResidenceListRepository.supports(model))
                 return residenceLists.list(model, query, actor);
             return id==null?views.list(model,db.all(model),query,actor):views.get(model,id,actor);

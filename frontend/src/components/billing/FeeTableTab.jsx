@@ -61,12 +61,14 @@ const isPricedHere = (fee, rates) => fee.basis !== 'ACTUAL' && !isMaintenanceFee
  * date in step 2 of "Thu phí"); history stays one click away. `readOnly` hides editing for a
  * period that was already sent. `onChanged` runs after every save.
  */
-export default function FeeTableTab({ at, readOnly = false, onChanged }) {
+export default function FeeTableTab({ at, readOnly = false, onChanged, externalCatalog }) {
   const { hasPermission } = useAuth()
   const canWrite = !readOnly && hasPermission('fee-type.write') && hasPermission('fee-rate.write')
   const today = at ?? todayInVietnam()
   const atLabel = at ? `tháng ${monthLabel(at.slice(0, 7))}` : 'đang áp dụng'
-  const [catalog, setCatalog] = useState(null)
+  const [localCatalog, setCatalog] = useState(null)
+  const managed = externalCatalog !== undefined
+  const catalog = managed ? externalCatalog : localCatalog
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
@@ -75,17 +77,18 @@ export default function FeeTableTab({ at, readOnly = false, onChanged }) {
   const [success, setSuccess] = useState('')
 
   const reload = useCallback(() => {
-    setRevision((value) => value + 1)
+    if (!managed) setRevision((value) => value + 1)
     onChanged?.()
-  }, [onChanged])
+  }, [onChanged, managed])
 
   useEffect(() => {
+    if (managed) return undefined
     const controller = new AbortController()
     getFeeCatalogApi({ signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) { setCatalog(data); setError('') } })
       .catch((err) => { if (!controller.signal.aborted) setError(apiErrorMessage(err, 'Không tải được bảng phí.')) })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, managed])
 
   useEffect(() => {
     if (!success) return undefined
