@@ -25,6 +25,27 @@ class FiveRoleMigrationTests {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getInt(1)).isEqualTo(1200);
             }
+            try (var rows = sql.executeQuery(
+                    "SELECT COUNT(*) FROM household h WHERE (SELECT COUNT(*) FROM vehicle v WHERE v.household_id=h.id AND v.registered_to IS NULL) NOT BETWEEN 1 AND 2")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).isEqualTo(0);
+            }
+            try (var rows = sql.executeQuery(
+                    "SELECT COUNT(DISTINCT p.id) FROM (SELECT REGEXP_REPLACE(UPPER(plate_no), '[^A-Z0-9]', '') AS k, id FROM vehicle) p")) {
+                assertThat(rows.next()).isTrue();
+                int totalVehicles = rows.getInt(1);
+                assertThat(totalVehicles).isBetween(600, 1200);
+                try (var distinctKeys = sql.executeQuery(
+                        "SELECT COUNT(DISTINCT REGEXP_REPLACE(UPPER(plate_no), '[^A-Z0-9]', '')) FROM vehicle")) {
+                    assertThat(distinctKeys.next()).isTrue();
+                    assertThat(distinctKeys.getInt(1)).isEqualTo(totalVehicles);
+                }
+            }
+            try (var rows = sql.executeQuery(
+                    "SELECT COUNT(*) FROM service_subscription WHERE provider_id='80000000-0000-0000-0000-000000000001'")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).isEqualTo(600);
+            }
         }
     }
 
