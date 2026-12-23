@@ -1,4 +1,5 @@
 import { api } from './client'
+import { fetchResidenceList } from './residenceLists.js'
 
 export async function getApartmentsApi({
   page = 0,
@@ -17,17 +18,8 @@ export async function getApartmentsApi({
   return response.data
 }
 
-export async function getAllApartmentsApi({ signal } = {}) {
-  const apartments = []
-  let page = 0
-  let totalPages
-  do {
-    const data = await getApartmentsApi({ page, size: 100, sort: 'code,asc' }, { signal })
-    apartments.push(...data.content)
-    totalPages = data.totalPages
-    page += 1
-  } while (page < totalPages)
-  return apartments
+export function getAllApartmentsApi({ signal } = {}) {
+  return fetchResidenceList('/apartments', { sort: 'code,asc' }, signal)
 }
 
 export async function getApartmentByIdApi(id, { signal } = {}) {
@@ -54,17 +46,8 @@ export async function getBuildingsApi(page = 0, size = 100, { signal } = {}) {
   return response.data
 }
 
-export async function getAllBuildingsApi({ signal } = {}) {
-  const buildings = []
-  let page = 0
-  let totalPages
-  do {
-    const data = await getBuildingsApi(page, 100, { signal })
-    buildings.push(...data.content)
-    totalPages = data.totalPages
-    page += 1
-  } while (page < totalPages)
-  return buildings
+export function getAllBuildingsApi({ signal } = {}) {
+  return fetchResidenceList('/buildings', { sort: 'code,asc' }, signal)
 }
 
 export async function createBuildingApi({ code, name, address }) {

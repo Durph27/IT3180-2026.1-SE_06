@@ -3,7 +3,7 @@ import { getFeeCatalogApi } from '../../api/fees'
 import { apiErrorMessage } from '../../api/errors'
 import { useAuth } from '../../hooks/useAuth'
 import { todayInVietnam } from '../../residents/validation.js'
-import { formatDay, formatPrice, GENERATED_BASES, isMaintenanceFeeType, rateActiveAt } from '../../utils/billingUtils'
+import { formatDay, formatPrice, GENERATED_BASES, isMaintenanceFeeType, monthLabel, rateActiveAt } from '../../utils/billingUtils'
 import { BASIS_SIMPLE, VEHICLE_TYPE_OPTIONS } from '../../utils/feeValidation'
 import { unpricedVehicleTypes } from '../../utils/vehicleUtils'
 import { AlertTriangleIcon, CheckCircleIcon, EditIcon, PlusIcon, SearchIcon } from '../Icons'
@@ -15,8 +15,6 @@ const vehicleLabel = (value) => VEHICLE_TYPE_OPTIONS.find((option) => option.val
 
 function CurrentPrice({ fee, rates, today }) {
   const unit = BASIS_SIMPLE[fee.basis]?.unit ?? 'đ'
-  if (fee.basis === 'ACTUAL') return <span className="text-slate-500">Theo hóa đơn thực tế</span>
-  if (isMaintenanceFeeType(fee, rates)) return <span className="text-slate-500">Thu ở bước 3</span>
   const active = rates.filter((rate) => rateActiveAt(rate, today))
   if (active.length === 0) return <span className="font-semibold text-amber-700">Chưa có giá</span>
   if (fee.basis === 'PER_VEHICLE') {
@@ -54,17 +52,23 @@ function PriceHistory({ fee, rates }) {
   )
 }
 
+// Utility pass-through and maintenance-round fees have no price to set here: they are billed from
+// steps 3 and 4, so the price list leaves them out.
+const isPricedHere = (fee, rates) => fee.basis !== 'ACTUAL' && !isMaintenanceFeeType(fee, rates)
+
 /**
- * The price list: every fee with the price that applies on `at` (today by default; the snapshot
+ * The price list: every priced fee with the price that applies on `at` (today by default; the snapshot
  * date in step 2 of "Thu phí"); history stays one click away. `readOnly` hides editing for a
  * period that was already sent. `onChanged` runs after every save.
  */
-export default function FeeTableTab({ at, readOnly = false, onChanged }) {
+export default function FeeTableTab({ at, readOnly = false, onChanged, externalCatalog }) {
   const { hasPermission } = useAuth()
   const canWrite = !readOnly && hasPermission('fee-type.write') && hasPermission('fee-rate.write')
   const today = at ?? todayInVietnam()
-  const atLabel = at ? `tại ngày chốt ${formatDay(at)}` : 'đang áp dụng'
-  const [catalog, setCatalog] = useState(null)
+  const atLabel = at ? `tháng ${monthLabel(at.slice(0, 7))}` : 'đang áp dụng'
+  const [localCatalog, setCatalog] = useState(null)
+  const managed = externalCatalog !== undefined
+  const catalog = managed ? externalCatalog : localCatalog
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
@@ -73,17 +77,18 @@ export default function FeeTableTab({ at, readOnly = false, onChanged }) {
   const [success, setSuccess] = useState('')
 
   const reload = useCallback(() => {
-    setRevision((value) => value + 1)
+    if (!managed) setRevision((value) => value + 1)
     onChanged?.()
-  }, [onChanged])
+  }, [onChanged, managed])
 
   useEffect(() => {
+    if (managed) return undefined
     const controller = new AbortController()
     getFeeCatalogApi({ signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) { setCatalog(data); setError('') } })
       .catch((err) => { if (!controller.signal.aborted) setError(apiErrorMessage(err, 'Không tải được bảng phí.')) })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, managed])
 
   useEffect(() => {
     if (!success) return undefined
@@ -94,13 +99,14 @@ export default function FeeTableTab({ at, readOnly = false, onChanged }) {
   const { active, paused } = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('vi')
     const fees = (catalog?.feeTypes ?? [])
+      .filter((fee) => isPricedHere(fee, catalog.ratesByFeeType[fee.id] ?? []))
       .filter((fee) => !term || fee.name.toLocaleLowerCase('vi').includes(term))
       .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     return { active: fees.filter((fee) => fee.active), paused: fees.filter((fee) => !fee.active) }
   }, [catalog, search])
 
   const ratesOf = (fee) => catalog?.ratesByFeeType[fee.id] ?? []
-  const missingPrice = (fee) => GENERATED_BASES.includes(fee.basis) && !isMaintenanceFeeType(fee, ratesOf(fee)) && !ratesOf(fee).some((rate) => rateActiveAt(rate, today))
+  const missingPrice = (fee) => GENERATED_BASES.includes(fee.basis) && !ratesOf(fee).some((rate) => rateActiveAt(rate, today))
 
   const rows = (fees) => fees.map((fee) => {
     const open = expanded === fee.id
@@ -119,7 +125,7 @@ export default function FeeTableTab({ at, readOnly = false, onChanged }) {
           <td data-label={`Giá ${atLabel}`}><CurrentPrice fee={fee} rates={ratesOf(fee)} today={today} /></td>
           <td data-label="Thao tác" className="text-right!">
             {!fee.active && <span className="mr-2"><StatusBadge tone="warning">Tạm dừng</StatusBadge></span>}
-            {canWrite && fee.basis !== 'ACTUAL' && !isMaintenanceFeeType(fee, ratesOf(fee)) && (
+            {canWrite && (
               <button type="button" className={`btn btn-sm ${warn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setEditing({ fee })} aria-label={`${warn ? 'Đặt giá' : 'Sửa'} ${fee.name}`}>
                 <EditIcon size={14} />
                 <span>{warn ? 'Đặt giá' : 'Sửa'}</span>

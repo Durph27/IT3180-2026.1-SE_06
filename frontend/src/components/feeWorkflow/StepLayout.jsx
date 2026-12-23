@@ -1,10 +1,11 @@
+import { WORKFLOW_STEPS } from '../../utils/feeWorkflowUtils'
 import { ArrowLeftIcon, ArrowRightIcon } from '../Icons'
 
 /** Title and a plain sentence on what this step is for; `id` matches the section's aria-labelledby. */
 export function StepHeader({ number, title, children }) {
   return (
     <header className="flex flex-col gap-1">
-      <p className="m-0 text-xs font-bold uppercase tracking-wider text-(--primary)">Bước {number}/4</p>
+      <p className="m-0 text-xs font-bold uppercase tracking-wider text-(--primary)">Bước {number}/{WORKFLOW_STEPS.length}</p>
       <h2 id="workflow-step-title" className="m-0 text-xl font-bold text-slate-900">{title}</h2>
       {children && <div className="m-0 max-w-3xl text-sm text-slate-600">{children}</div>}
     </header>
@@ -13,7 +14,7 @@ export function StepHeader({ number, title, children }) {
 
 /**
  * Previous / next at the end of every step. The next button names where it goes ("Tiếp tục:
- * Khoản phát sinh") so nobody has to guess what comes after.
+ * Phí phát sinh") so nobody has to guess what comes after.
  */
 export function StepFooter({ onBack, backLabel, onNext, nextLabel, nextDisabled = false, children }) {
   return (
@@ -33,6 +34,24 @@ export function StepFooter({ onBack, backLabel, onNext, nextLabel, nextDisabled 
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+export const STEP_CARD = 'flex flex-col gap-4 rounded-xl border border-solid border-slate-200 bg-white p-5 shadow-sm'
+
+/** Heading of a card inside a step, with its icon and optional controls on the right. */
+export function SectionTitle({ id, icon: Icon, title, optional = false, children }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-(--primary-light) text-(--primary)" aria-hidden="true"><Icon size={20} /></span>
+        <div>
+          <h3 id={id} className="m-0 text-lg font-semibold text-slate-900">{title}</h3>
+          {optional && <p className="m-0 text-sm text-slate-500">Không bắt buộc</p>}
+        </div>
+      </div>
+      {children}
     </div>
   )
 }

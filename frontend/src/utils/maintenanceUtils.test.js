@@ -58,8 +58,10 @@ test('eligibility filters match backend MaintenanceService rules', () => {
   assert.equal(isDraftPeriod({ status: 'ISSUED' }), false)
   assert.equal(isDraftPeriod({ status: 'CLOSED' }), false)
 
-  assert.equal(isPeriodCompatibleWithFund({ snapshotDate: '2026-11-12' }, { openingDate: '2026-11-12' }), true)
-  assert.equal(isPeriodCompatibleWithFund({ snapshotDate: '2026-11-11' }, { openingDate: '2026-11-12' }), false)
+  // Counted from the 1st, a month can still use a fund opened during it.
+  assert.equal(isPeriodCompatibleWithFund({ snapshotDate: '2026-11-01', endDate: '2026-11-30' }, { openingDate: '2026-11-12' }), true)
+  assert.equal(isPeriodCompatibleWithFund({ snapshotDate: '2026-11-01', endDate: '2026-11-30' }, { openingDate: '2026-11-30' }), true)
+  assert.equal(isPeriodCompatibleWithFund({ snapshotDate: '2026-10-01', endDate: '2026-10-31' }, { openingDate: '2026-11-12' }), false)
 
   assert.equal(isEligibleMaintenanceFeeType({ basis: 'PER_APARTMENT', mandatory: true, active: true }), true)
   assert.equal(isEligibleMaintenanceFeeType({ basis: 'PER_M2', mandatory: true, active: true }), false)
@@ -106,11 +108,11 @@ test('calculateAllocationPreview matches backend largest-remainder dong conserva
   )
 })
 
-test('validateMaintenanceRoundForm enforces period status, snapshotDate >= openingDate, and active occupancies', () => {
+test('validateMaintenanceRoundForm enforces period status, a fund opened by the end of the month, and active occupancies', () => {
   const fundsById = new Map([['f1', { id: 'f1', openingDate: '2026-11-12' }]])
   const periodsById = new Map([
-    ['p-draft', { id: 'p-draft', status: 'DRAFT', snapshotDate: '2026-11-30' }],
-    ['p-early', { id: 'p-early', status: 'DRAFT', snapshotDate: '2026-11-01' }],
+    ['p-draft', { id: 'p-draft', status: 'DRAFT', snapshotDate: '2026-11-01', endDate: '2026-11-30' }],
+    ['p-early', { id: 'p-early', status: 'DRAFT', snapshotDate: '2026-10-01', endDate: '2026-10-31' }],
     ['p-issued', { id: 'p-issued', status: 'ISSUED', snapshotDate: '2026-12-01' }],
   ])
   const feeTypesById = new Map([
@@ -119,7 +121,7 @@ test('validateMaintenanceRoundForm enforces period status, snapshotDate >= openi
   ])
   const occupanciesById = new Map([
     ['o-active', { id: 'o-active', validFrom: '2026-11-01', validTo: null }],
-    ['o-ended', { id: 'o-ended', validFrom: '2026-01-01', validTo: '2026-11-15' }],
+    ['o-ended', { id: 'o-ended', validFrom: '2026-01-01', validTo: '2026-11-01' }],
   ])
   const lookup = { fundsById, periodsById, feeTypesById, occupanciesById }
 
@@ -135,7 +137,7 @@ test('validateMaintenanceRoundForm enforces period status, snapshotDate >= openi
     },
     lookup,
   )
-  assert.match(badEarly.errors.periodId, /trước ngày mở quỹ/)
+  assert.match(badEarly.errors.periodId, /kết thúc trước ngày mở quỹ/)
   assert.match(badEarly.errors.feeTypeId, /PER_APARTMENT/)
   assert.match(badEarly.errors.totalCost, /số đồng nguyên/)
   assert.ok(badEarly.errors.occupancyIds)
@@ -152,7 +154,7 @@ test('validateMaintenanceRoundForm enforces period status, snapshotDate >= openi
     },
     lookup,
   )
-  assert.match(badEndedOcc.errors.occupancyIds, /không còn hiệu lực/)
+  assert.match(badEndedOcc.errors.occupancyIds, /không có người ở/)
 
   const ok = validateMaintenanceRoundForm(
     {

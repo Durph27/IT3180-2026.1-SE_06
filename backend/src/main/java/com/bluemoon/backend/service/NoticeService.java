@@ -37,7 +37,7 @@ public class NoticeService implements FeatureHandler {
     public Object execute(String method, String path, Map<String, String> ids, Map<String, Object> body,
                           HttpServletRequest request, Actor actor) {
         boolean history = path.startsWith("/notices");
-        if (!actor.roles().contains(history ? "ADMIN" : "RESIDENT"))
+        if (!actor.roles().contains(history ? "MANAGER" : "RESIDENT"))
             throw new ApiException(403, "PERMISSION_DENIED", "Bạn không có quyền thao tác.");
         UUID user = UUID.fromString(actor.id());
         return switch (method + " " + path) {

@@ -17,6 +17,7 @@ import InvoiceListTable from '../InvoiceListTable'
 import ReceiptModal from '../ReceiptModal'
 import RecordPaymentModal from '../RecordPaymentModal'
 import { StepFooter, StepHeader } from './StepLayout'
+import UtilityRemittance from './UtilityRemittance'
 
 const CARD = 'rounded-xl border border-solid border-slate-200 bg-white p-5 shadow-sm'
 
@@ -149,7 +150,7 @@ export default function InvoicesStep({ period, data, can, refreshing = false, re
 
   return (
     <>
-      <StepHeader number={4} title={draft ? 'Phiếu báo phí' : `Phiếu báo phí tháng ${month}`}>
+      <StepHeader number={5} title={draft ? 'Phiếu báo phí' : `Phiếu báo phí tháng ${month}`}>
         {!draft && <>Đã gửi · hạn nộp {formatDay(period.dueDate)}</>}
       </StepHeader>
 
@@ -212,6 +213,8 @@ export default function InvoicesStep({ period, data, can, refreshing = false, re
         </div>
       )}
 
+      {!draft && can.readRemittance && can.utilities && <UtilityRemittance period={period} canWrite={can.writeRemittance} />}
+
       {generated && (
         <>
           <InvoiceListTable
@@ -236,7 +239,7 @@ export default function InvoicesStep({ period, data, can, refreshing = false, re
         </>
       )}
 
-      <StepFooter onBack={() => onStep(3)} backLabel="Khoản phát sinh" />
+      <StepFooter onBack={() => onStep(4)} backLabel="Điện nước" />
 
       {reviewing && (
         <IssueConfirmDialog

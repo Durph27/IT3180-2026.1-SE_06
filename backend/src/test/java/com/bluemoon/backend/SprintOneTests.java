@@ -211,6 +211,79 @@ class SprintOneTests {
         assertThat(call("GET","/payments?householdId="+other.household(),null,token,null).body().get("totalElements")).isEqualTo(0);
         assertThat(call("POST","/households",map("code",unique()),token,null).status()).isEqualTo(403);
     }
+    @Test void residencePagesIncludeSeededApartmentsAndPreserveFiltersAndScope() throws Exception {
+        String accountant = token(user("ACCOUNTANT", null));
+        var first = call("GET", "/apartments?page=0&size=100&sort=code,asc", null, accountant, null);
+        var second = call("GET", "/apartments?page=1&size=100&sort=code,asc", null, accountant, null);
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(second.status()).isEqualTo(200);
+        assertThat(((Number) first.body().get("totalElements")).intValue()).isGreaterThanOrEqualTo(1200);
+        assertThat(first.body().get("totalElements")).isEqualTo(second.body().get("totalElements"));
+        var rows = new ArrayList<>(objects(first.body().get("content")));
+        rows.addAll(objects(second.body().get("content")));
+        assertThat(rows).hasSize(200).extracting(row -> row.get("id")).doesNotHaveDuplicates();
+        assertThat(rows).extracting(row -> text(row, "code")).isSorted();
+        for (String endpoint : List.of("/households?sort=code,asc", "/occupancies?at=" + today())) {
+            var pageOne = call("GET", endpoint + "&page=0&size=100", null, accountant, null);
+            var pageTwo = call("GET", endpoint + "&page=1&size=100", null, accountant, null);
+            assertThat(pageOne.status()).isEqualTo(200);
+            assertThat(pageTwo.status()).isEqualTo(200);
+            assertThat(((Number) pageOne.body().get("totalElements")).intValue()).isGreaterThanOrEqualTo(600);
+            assertThat(pageOne.body().get("totalElements")).isEqualTo(pageTwo.body().get("totalElements"));
+            var both = new ArrayList<>(objects(pageOne.body().get("content")));
+            both.addAll(objects(pageTwo.body().get("content")));
+            assertThat(both).hasSize(200).extracting(row -> row.get("id")).doesNotHaveDuplicates();
+        }
+
+        Home mine = home(), other = home();
+        var apartment = db.get("Apartment", mine.apartment());
+        String buildingId = text(apartment, "buildingId");
+        String code = text(apartment, "code");
+        var vacant = create("/apartments", map("buildingId", buildingId, "code", unique(), "floorNo", 3, "areaM2", "75.00"));
+        // The status stored in the database is not authoritative except when inactive.
+        db.update("Apartment", mine.apartment(), map("status", "VACANT"));
+        db.update("Apartment", id(vacant), map("status", "OCCUPIED"));
+        var occupied = call("GET", "/apartments?buildingId=" + buildingId + "&status=OCCUPIED&sort=areaM2,desc", null, accountant, null);
+        assertThat(occupied.status()).isEqualTo(200);
+        assertThat(objects(occupied.body().get("content"))).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("id", mine.apartment()).containsEntry("status", "OCCUPIED"));
+        var emptyPage = call("GET", "/apartments?buildingId=" + buildingId + "&code=" + code + "&page=1&size=1", null, accountant, null);
+        assertThat(emptyPage.body()).containsEntry("totalElements", 1).containsEntry("totalPages", 1);
+        assertThat(objects(emptyPage.body().get("content"))).isEmpty();
+        var missing = call("GET", "/apartments?buildingId=" + buildingId + "&status=INACTIVE", null, accountant, null);
+        assertThat(missing.body()).containsEntry("totalElements", 0).containsEntry("totalPages", 0);
+
+        var person = resident();
+        member(mine, person, true);
+        String residentToken = token(user("RESIDENT", id(person)));
+        var mineOnly = call("GET", "/apartments?size=100", null, residentToken, null);
+        assertThat(mineOnly.status()).isEqualTo(200);
+        assertThat(objects(mineOnly.body().get("content"))).extracting(row -> row.get("id")).containsExactly(mine.apartment());
+        assertThat(call("GET", "/apartments?buildingId=" + db.get("Apartment", other.apartment()).get("buildingId"), null, residentToken, null).body())
+                .containsEntry("totalElements", 0);
+        var households = call("GET", "/households?sort=closedAt,asc&size=100", null, residentToken, null);
+        assertThat(households.status()).isEqualTo(200);
+        assertThat(objects(households.body().get("content"))).extracting(row -> row.get("id")).containsExactly(mine.household());
+        var buildings = call("GET", "/buildings", null, residentToken, null);
+        assertThat(buildings.status()).isEqualTo(200);
+        assertThat(objects(buildings.body().get("content"))).extracting(row -> row.get("id")).containsExactly(buildingId);
+
+        // End date is exclusive, but the household may read its own occupancy history.
+        db.update("HouseholdApartment", mine.occupancy(), map("validTo", today().toString()));
+        var history = call("GET", "/occupancies?householdId=" + mine.household(), null, residentToken, null);
+        assertThat(history.status()).isEqualTo(200);
+        assertThat(objects(history.body().get("content"))).extracting(row -> row.get("id")).containsExactly(mine.occupancy());
+        var current = call("GET", "/occupancies?at=" + today(), null, residentToken, null);
+        assertThat(current.body()).containsEntry("totalElements", 0);
+        var yesterday = call("GET", "/occupancies?at=" + today().minusDays(1), null, residentToken, null);
+        assertThat(yesterday.body()).containsEntry("totalElements", 1);
+        assertThat(call("GET", "/apartments", null, residentToken, null).body()).containsEntry("totalElements", 0);
+        assertThat(call("GET", "/buildings", null, residentToken, null).body()).containsEntry("totalElements", 0);
+        db.update("Apartment", mine.apartment(), map("status", "INACTIVE"));
+        var inactive = call("GET", "/apartments?buildingId=" + buildingId + "&status=INACTIVE", null, accountant, null);
+        assertThat(objects(inactive.body().get("content"))).extracting(row -> row.get("id")).containsExactly(mine.apartment());
+    }
+
     @Test void changingHeadPreservesHistoryAndDisallowsDuplicateMembership()throws Exception {
         Home home=home();var r1=resident();var r2=resident();member(home,r1,true);var next=member(home,r2,false);
         var reply=call("PUT","/households/"+home.household()+"/head",map("memberId",id(next)),admin,null);assertThat(reply.status()).as(reply.body().toString()).isEqualTo(200);
@@ -381,6 +454,45 @@ class SprintOneTests {
         assertThat((List<Object>)snapshot.get("apartmentCodes")).containsExactly((Object)text(call("GET","/apartments/"+home.apartment(),null,admin,null).body(),"code"));
         assertThat(call("GET","/invoices?householdId="+home.household(),null,admin,null).body().get("totalElements")).isEqualTo(0);
     }
+    @Test void invoiceListTotalsMatchDetailAcrossPaymentsAndScope() throws Exception {
+        var bill = draft();
+        var person = resident();
+        member(bill.home(), person, true);
+        var viewer = token(user("RESIDENT", id(person)));
+        issue(bill);
+        var posted = call("POST", "/payments", payment(bill, "300.00"), admin, unique());
+        assertThat(posted.status()).isEqualTo(201);
+        var other = draft();
+        String path = "/invoices?periodId=" + bill.period() + "&householdId=" + bill.home().household()
+                + "&size=1&sort=outstandingAmount,desc";
+        var listed = call("GET", path, null, viewer, null);
+        assertThat(listed.status()).isEqualTo(200);
+        assertThat(listed.body()).containsEntry("totalElements", 1).containsEntry("totalPages", 1);
+        var detail = call("GET", "/invoices/" + bill.invoice(), null, viewer, null).body();
+        assertThat(objects(listed.body().get("content"))).singleElement().satisfies(row ->
+                assertThat(row).isEqualTo(detail).containsEntry("totalAmount", "800.00")
+                        .containsEntry("paidAmount", "300.00").containsEntry("outstandingAmount", "500.00"));
+        assertThat(call("GET", "/invoices?periodId=" + other.period(), null, viewer, null).body()).containsEntry("totalElements", 0);
+        assertThat(call("GET", path + "&page=1", null, viewer, null).body()).containsEntry("totalElements", 1);
+        assertThat(call("GET", "/invoices?sort=lines,asc", null, viewer, null).status()).isEqualTo(400);
+        assertThat(call("POST", "/payments/" + id(posted.body()) + "/void", map("reason", "Sửa chứng từ"), admin, unique()).status()).isEqualTo(200);
+        var after = call("GET", path, null, viewer, null);
+        assertThat(objects(after.body().get("content"))).singleElement().satisfies(row ->
+                assertThat(row).containsEntry("paidAmount", "0.00").containsEntry("outstandingAmount", "800.00"));
+    }
+
+    @Test void largerResidencePageIsBoundedAndOtherEndpointsKeepTheirLimit() throws Exception {
+        for (String endpoint : List.of("/apartments", "/households", "/occupancies")) {
+            var response = call("GET", endpoint + "?page=0&size=500", null, admin, null);
+            assertThat(response.status()).as(endpoint).isEqualTo(200);
+            assertThat(response.body()).containsEntry("size", 500);
+            assertThat(objects(response.body().get("content"))).hasSize(500);
+            assertThat(call("GET", endpoint + "?size=501", null, admin, null).status()).isEqualTo(400);
+        }
+        assertThat(call("GET", "/buildings?size=500", null, admin, null).status()).isEqualTo(200);
+        assertThat(call("GET", "/invoices?size=101", null, admin, null).status()).isEqualTo(400);
+    }
+
     @Test void receiptSnapshotIsImmutableAndPdfShowsVietnameseAndVoidMark()throws Exception {
         var bill=draft();var r=resident();member(bill.home(),r,true);issue(bill);
         var payment=call("POST","/payments",payment(bill,"800.00"),admin,unique()).body();

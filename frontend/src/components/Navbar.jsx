@@ -34,7 +34,7 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   const canReadResidenceChanges = [undefined, ...householdIds].some((householdId) => hasPermission('residence-change.read', { householdId }))
   const canReadBilling = [undefined, ...householdIds].some((householdId) => hasPermission('invoice.read', { householdId }) && hasPermission('billing-period.read', { householdId }))
   const canReadPayments = [undefined, ...householdIds].some((householdId) => hasPermission('payment.read', { householdId }))
-  const showFamily = hasRole('RESIDENT') && hasPermission('household.read', { householdId: householdIds[0] })
+  const showFamily = hasRole('RESIDENT') && householdIds.some((householdId) => hasPermission('household.read', { householdId }))
   const showTickets = hasRole('RESIDENT')
     ? householdIds.some((householdId) => hasPermission('ticket.read', { householdId }))
     : hasPermission('ticket.handle') && hasPermission('ticket.read')
@@ -42,14 +42,11 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
   // Building-wide only: residents see their own vehicles on "Hộ gia đình".
   const canViewVehicles = hasPermission('vehicle.read')
   const isStaff = STAFF_ROLES.some((role) => hasRole(role))
-  // Maintenance rounds and voluntary campaigns: money collected per round, not every month.
-  const canViewAdhoc = isStaff
-    && (hasPermission('maintenance-fund.read') || hasPermission('maintenance-round.read') || hasPermission('campaign.read'))
-  // Pass-through utilities are building-wide: a resident sees their bills as lines of their own invoices.
-  const canViewUtilities = isStaff && hasPermission('provider.read')
+  // Voluntary campaigns; the maintenance fund is part of "Thu phí".
+  const canViewVoluntary = isStaff && hasPermission('campaign.read')
   const canViewReports = isStaff
     && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))
-  const showHistory = hasRole('ADMIN') && hasPermission('notice.delivery.read')
+  const showHistory = hasRole('MANAGER') && hasPermission('notice.delivery.read')
   const canManageUsers = hasPermission('user.read')
   const canReadAudit = hasPermission('audit.read')
   const reportHouseholds = hasRole('RESIDENT') ? householdIds.filter((householdId) => hasPermission('ticket.write', { householdId })) : []
@@ -87,15 +84,14 @@ export default function Navbar({ onNavigate, isOpen = false, onClose, hasUnpaidB
             <div className="flex flex-col gap-1">
               <NavItem to={ROUTES.overview} label="Tổng quan" icon={BuildingIcon} {...itemProps} />
               {canViewApartments && <NavItem to={ROUTES.apartments} label="Căn hộ" icon={ApartmentIcon} {...itemProps} />}
-              {canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
+              {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
+              {isStaff && canReadResidents && <NavItem to={ROUTES.residents} label="Nhân khẩu" icon={UsersIcon} {...itemProps} />}
               {canReadResidenceChanges && <NavItem to={ROUTES.residenceChanges} label="Tạm trú, tạm vắng" icon={CalendarIcon} {...itemProps} />}
               {canViewVehicles && <NavItem to={ROUTES.vehicles} label="Phương tiện" icon={CarIcon} {...itemProps} />}
               {canReadBilling && <NavItem to={ROUTES.billing} label={isStaff ? 'Thu phí' : 'Khoản thu'} icon={ReceiptIcon} attention={hasUnpaidBills ? 'còn khoản chưa đóng' : ''} {...itemProps} />}
-              {canViewAdhoc && <NavItem to={ROUTES.adhocFees} label="Quỹ & đóng góp" icon={WalletIcon} {...itemProps} />}
-              {canViewUtilities && <NavItem to={ROUTES.utilities} label="Thu hộ" icon={ZapIcon} {...itemProps} />}
+              {canViewVoluntary && <NavItem to={ROUTES.voluntaryFunds} label="Quỹ tự nguyện" icon={WalletIcon} {...itemProps} />}
               {canReadPayments && <NavItem to={ROUTES.payments} label="Sổ thu tiền" icon={CreditCardIcon} {...itemProps} />}
               {canViewReports && <NavItem to={ROUTES.reports} label="Báo cáo tài chính" icon={BarChartIcon} {...itemProps} />}
-              {showFamily && <NavItem to={ROUTES.family} label="Hộ gia đình" icon={HomeIcon} {...itemProps} />}
               {showTickets && <NavItem to={ROUTES.tickets} label="Phản ánh" icon={MessageSquareIcon} {...itemProps} />}
             </div>
           </div>

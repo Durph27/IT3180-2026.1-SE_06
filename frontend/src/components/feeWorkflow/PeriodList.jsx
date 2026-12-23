@@ -1,14 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { formatDay, formatMoney, monthLabel, periodMonth, periodStatusLabel, summarizeInvoices } from '../../utils/billingUtils'
 import { billsGenerated, PERIOD_STATUS_TONE as STATUS_TONE, resumeStep } from '../../utils/feeWorkflowUtils'
-import { ArrowRightIcon, PlusIcon, ReceiptIcon } from '../Icons'
+import { ArrowRightIcon, PlusIcon, ReceiptIcon, TrashIcon } from '../Icons'
 import StatusBadge from '../StatusBadge'
+import DeletePeriodDialog from './DeletePeriodDialog'
 
 /**
  * Where "Thu phí" opens: periods still being prepared, with a button to carry on where the
  * accountant stopped, then every period already sent with how much of it was collected.
  */
-export default function PeriodList({ data, canWrite, onOpen }) {
+export default function PeriodList({ data, canWrite, onOpen, onDeleted }) {
+  const [deleting, setDeleting] = useState(null)
   const invoicesByPeriod = useMemo(() => {
     const grouped = new Map()
     for (const invoice of data.invoices) {
@@ -50,14 +52,22 @@ export default function PeriodList({ data, canWrite, onOpen }) {
                   <div className="min-w-0">
                     <p className="m-0 font-semibold text-slate-900">Tháng {monthLabel(periodMonth(period))}</p>
                     <p className="m-0 text-sm text-slate-600">
-                      Ngày chốt {formatDay(period.snapshotDate)} · hạn nộp {formatDay(period.dueDate)} ·{' '}
+                      Hạn nộp {formatDay(period.dueDate)} ·{' '}
                       {billsGenerated(period, invoices) ? `đã lập ${invoices.length} phiếu nháp` : 'chưa lập phiếu'}
                     </p>
                   </div>
-                  <button type="button" className="btn btn-primary min-h-11" onClick={() => onOpen(period, step)} aria-label={`Tiếp tục đợt thu tháng ${monthLabel(periodMonth(period))} ở bước ${step}`}>
-                    <span>{canWrite ? `Tiếp tục ở bước ${step}` : 'Xem'}</span>
-                    <ArrowRightIcon size={16} />
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {canWrite && (
+                      <button type="button" className="btn btn-outline min-h-11 text-red-700!" onClick={() => setDeleting(period)} aria-label={`Xóa đợt thu tháng ${monthLabel(periodMonth(period))}`}>
+                        <TrashIcon size={16} />
+                        <span>Xóa</span>
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-primary min-h-11" onClick={() => onOpen(period, step)} aria-label={`Tiếp tục đợt thu tháng ${monthLabel(periodMonth(period))} ở bước ${step}`}>
+                      <span>{canWrite ? `Tiếp tục ở bước ${step}` : 'Xem'}</span>
+                      <ArrowRightIcon size={16} />
+                    </button>
+                  </div>
                 </li>
               )
             })}
@@ -105,6 +115,10 @@ export default function PeriodList({ data, canWrite, onOpen }) {
           </div>
         )}
       </section>
+      {deleting && (
+        <DeletePeriodDialog period={deleting} data={data} onClose={() => setDeleting(null)}
+          onDeleted={(message) => { setDeleting(null); onDeleted(message) }} />
+      )}
     </>
   )
 }

@@ -17,7 +17,7 @@ after(() => server.close())
 
 const { AuthContext } = await server.ssrLoadModule('/src/context/AuthContext.js')
 const { default: Navbar } = await server.ssrLoadModule('/src/components/Navbar.jsx')
-const { default: AdhocFeesPage } = await server.ssrLoadModule('/src/pages/AdhocFeesPage.jsx')
+const { default: VoluntaryFundsPage } = await server.ssrLoadModule('/src/pages/VoluntaryFundsPage.jsx')
 const { default: MaintenanceFundCreateModal } = await server.ssrLoadModule('/src/components/MaintenanceFundCreateModal.jsx')
 const { default: CollectMaintenanceModal } = await server.ssrLoadModule('/src/components/maintenance/CollectMaintenanceModal.jsx')
 const { default: RoundList } = await server.ssrLoadModule('/src/components/maintenance/RoundList.jsx')
@@ -43,30 +43,26 @@ function auth(role, overrides = {}) {
   return value
 }
 
-const render = (value, component, props = {}, path = '/quy-va-dong-gop') =>
+const render = (value, component, props = {}, path = '/quy-tu-nguyen') =>
   renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(AuthContext.Provider, { value }, h(component, props))))
 
-test('Navbar renders Quỹ & đóng góp only for authorized staff roles', () => {
-  for (const role of ['ACCOUNTANT', 'MANAGER']) assert.match(render(auth(role), Navbar), /href="\/quy-va-dong-gop"[^>]*>.*?Quỹ &amp; đóng góp/)
+test('Navbar renders Quỹ tự nguyện only for authorized staff roles', () => {
+  for (const role of ['ACCOUNTANT', 'MANAGER']) assert.match(render(auth(role), Navbar), /href="\/quy-tu-nguyen"[^>]*>.*?Quỹ tự nguyện/)
   for (const role of ['ADMIN', 'RESIDENT', 'AUTHORITY']) {
-    assert.doesNotMatch(render(auth(role), Navbar), /Quỹ &amp; đóng góp|Phí phát sinh|Quỹ bảo trì/)
+    assert.doesNotMatch(render(auth(role), Navbar), /Quỹ tự nguyện|Phí phát sinh|Quỹ bảo trì/)
   }
 })
 
-test('Quỹ & đóng góp has a maintenance tab and a voluntary tab; only staff with access get in', () => {
+test('Quỹ tự nguyện holds only the voluntary campaigns; only staff with access get in', () => {
   for (const role of ['ACCOUNTANT', 'MANAGER']) {
-    const html = render(auth(role), AdhocFeesPage, { onBack() {} })
-    assert.match(html, /<h1 class="header-title">Quỹ &amp; đóng góp<\/h1>/)
-    assert.match(html, /role="tablist"/)
-    assert.match(html, /aria-selected="true"[^>]*>Bảo trì</)
-    assert.match(html, />Tự nguyện</)
-    assert.match(html, /Đang tải quỹ bảo trì/)
-    const voluntary = render(auth(role), AdhocFeesPage, { onBack() {} }, '/quy-va-dong-gop?tab=tu-nguyen')
-    assert.match(voluntary, /Đang tải các đợt vận động/)
-    assert.equal(voluntary.includes('Tạo đợt vận động'), role === 'ACCOUNTANT', role)
+    const html = render(auth(role), VoluntaryFundsPage, { onBack() {} })
+    assert.match(html, /<h1 class="header-title">Quỹ tự nguyện<\/h1>/)
+    assert.doesNotMatch(html, /role="tablist"|quỹ bảo trì/i)
+    assert.match(html, /Đang tải các đợt vận động/)
+    assert.equal(html.includes('Tạo đợt vận động'), role === 'ACCOUNTANT', role)
   }
   for (const role of ['ADMIN', 'RESIDENT', 'AUTHORITY']) {
-    assert.match(render(auth(role), AdhocFeesPage, { onBack() {} }), /Bạn không có quyền truy cập/, role)
+    assert.match(render(auth(role), VoluntaryFundsPage, { onBack() {} }), /Bạn không có quyền truy cập/, role)
   }
 })
 

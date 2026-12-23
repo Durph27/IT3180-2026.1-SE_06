@@ -60,7 +60,7 @@ public class DomainStore {
         return jdbc.query("SELECT * FROM " + table(model) + suffix, (rs, n) -> read(model, rs), args);
     }
 
-    private Map<String, Object> read(String model, ResultSet rs) throws SQLException {
+    Map<String, Object> read(String model, ResultSet rs) throws SQLException {
         var result = new LinkedHashMap<String, Object>();
         for (var field : fields(model).entrySet()) {
             var meta = object(field.getValue());

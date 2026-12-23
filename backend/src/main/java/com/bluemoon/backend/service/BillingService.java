@@ -65,6 +65,10 @@ public class BillingService {
                 state("ISSUED".equals(db.get("BillingPeriod", id).get("status")));
                 return db.update("BillingPeriod", id, map("status", "CLOSED"));
             }
+            if (method.equals("DELETE")) {
+                deleteDraftPeriod(id);
+                return null;
+            }
             var merged = id == null ? new LinkedHashMap<String, Object>() : new LinkedHashMap<>(db.get("BillingPeriod", id));
             boolean snapshotMoved = false;
             if (id != null) {
@@ -81,6 +85,8 @@ public class BillingService {
                     rule(db.where("UtilityBill", "periodId", id).isEmpty(), "Tháng này đã nhập hóa đơn thu hộ, không đổi được ngày chốt.");
             }
             merged.putAll(b);
+            // Numbers are counted on the first day of the month unless a caller says otherwise.
+            if (id == null && merged.get("snapshotDate") == null) merged.put("snapshotDate", merged.get("startDate"));
             validatePeriod(merged);
             if (snapshotMoved) clearGeneratedLines(id);
             if (id == null) {
@@ -255,6 +261,23 @@ public class BillingService {
             if (db.where("InvoiceLine", "invoiceId", invoice.get("id")).isEmpty()) db.delete("Invoice", invoice.get("id"));
             else if (removed) db.update("Invoice", invoice.get("id"), map("version", next(invoice)));
         }
+    }
+
+    /**
+     * Drops a period that was never sent, with everything hanging off it: draft bills, the
+     * maintenance rounds split onto them and the imported utility bills. Payments, payment intents
+     * and reconciliations only exist once a period is issued, so nothing paid is lost.
+     */
+    private void deleteDraftPeriod(String id) {
+        state("DRAFT".equals(db.get("BillingPeriod", id).get("status")));
+        var periodId = UUID.fromString(id);
+        var jdbc = db.jdbc();
+        jdbc.update("DELETE FROM maintenance_allocation WHERE round_id IN (SELECT id FROM maintenance_round WHERE period_id = ?)", periodId);
+        jdbc.update("DELETE FROM invoice_line WHERE invoice_id IN (SELECT id FROM invoice WHERE period_id = ?)", periodId);
+        jdbc.update("DELETE FROM invoice WHERE period_id = ?", periodId);
+        jdbc.update("DELETE FROM maintenance_round WHERE period_id = ?", periodId);
+        jdbc.update("DELETE FROM utility_bill WHERE period_id = ?", periodId);
+        db.delete("BillingPeriod", id);
     }
 
     private void validatePeriod(Map<String, Object> p) {

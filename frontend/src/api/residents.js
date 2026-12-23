@@ -33,6 +33,10 @@ export async function getHouseholdMembersApi(householdId, page = 0, signal) {
   })).data
 }
 
+export function getCurrentHouseholdMembersApi(householdId, signal) {
+  return fetchAll(`/households/${encodeURIComponent(householdId)}/members`, { at: todayInVietnam() }, signal)
+}
+
 export function getAllHouseholdMembersHistoryApi(householdId, signal) {
   return fetchAll(`/households/${encodeURIComponent(householdId)}/members`, {}, signal)
 }

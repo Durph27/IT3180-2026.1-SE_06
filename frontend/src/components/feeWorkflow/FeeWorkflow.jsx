@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { getAllApartmentsApi, getAllBuildingsApi } from '../../api/apartments'
 import { getBillingPeriodsApi, getInvoicesApi } from '../../api/billing'
 import { apiErrorMessage } from '../../api/errors'
@@ -12,18 +12,19 @@ import { canCreateBilling, monthLabel, periodMonth, periodStatusLabel, previousP
 import { parseStep, PERIOD_STATUS_TONE as STATUS_TONE, resumeStep, stepStates } from '../../utils/feeWorkflowUtils'
 import { AlertTriangleIcon, ArrowLeftIcon, CheckCircleIcon } from '../Icons'
 import StatusBadge from '../StatusBadge'
-import ExtrasStep from './ExtrasStep'
 import FeeRatesStep from './FeeRatesStep'
 import InvoicesStep from './InvoicesStep'
+import MaintenanceStep from './MaintenanceStep'
 import PeriodList from './PeriodList'
 import PeriodStep from './PeriodStep'
+import UtilityStep from './UtilityStep'
 import WorkflowStepper from './WorkflowStepper'
 
 const orEmpty = (allowed, load) => (allowed ? load() : Promise.resolve([]))
 
 /**
- * "Thu phí" for staff: the list of billing periods, and for one period the four steps
- * Đợt thu → Phí định kỳ → Khoản phát sinh → Phiếu báo phí. The period and the step live in the
+ * "Thu phí" for staff: the list of billing periods, and for one period the five steps
+ * Đợt thu → Phí định kỳ → Phí phát sinh → Điện nước → Phiếu báo phí. The period and the step live in the
  * address (?ky=KY-2026-12&buoc=3), so Back, a refresh or a shared link land on the same screen.
  */
 export default function FeeWorkflow() {
@@ -40,6 +41,11 @@ export default function FeeWorkflow() {
     collectMaintenance: hasPermission('maintenance-round.write') && hasPermission('fee-type.write'),
     utilities: hasPermission('provider.read') && hasPermission('utility-bill.read'),
     importUtilities: hasPermission('utility-bill.write'),
+    writeProviders: hasPermission('provider.write'),
+    readCodes: hasPermission('subscription.read'),
+    writeCodes: hasPermission('subscription.write'),
+    readRemittance: hasPermission('reconciliation.read'),
+    writeRemittance: hasPermission('reconciliation.write'),
     recordPayment: hasPermission('payment.record'),
     writeInvoice: hasPermission('invoice.write'),
     cancelInvoice: hasPermission('invoice.cancel') || hasPermission('invoice.write'),
@@ -54,6 +60,15 @@ export default function FeeWorkflow() {
   const reload = useCallback(() => setRevision((value) => value + 1), [])
   const code = searchParams.get('ky')
   const dataKey = code ?? ''
+  const requestedStep = parseStep(searchParams.get('buoc'))
+  const inWorkflow = Boolean(code || requestedStep)
+  // The list and new-period form do not need the residence directory. Steps 3/5
+  // share their heavier reference data; other steps don't request it at all.
+  const needsPlaces = Boolean(code && (!requestedStep || requestedStep === 3 || requestedStep === 5))
+  const needsCatalog = Boolean(code)
+  const needsRounds = !inWorkflow || needsPlaces
+  const needsUtilityBills = !inWorkflow || Boolean(code)
+  const loadKey = `${dataKey}|${inWorkflow ? 'workflow' : 'list'}|${needsPlaces ? 'places' : 'basic'}`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -63,25 +78,32 @@ export default function FeeWorkflow() {
     // sending) are needed; the list needs every period's.
     const byPeriod = async (rows) => (await Promise.all(rows.map((row) => getInvoicesApi({ periodId: row.id }, signal)))).flat()
     const withInvoices = async (periods) => {
-      if (!dataKey) return { periods, invoices: await byPeriod(periods) }
+      if (!dataKey) return { periods, invoices: inWorkflow ? [] : await byPeriod(periods) }
       const target = periods.find((row) => row.code === dataKey)
       if (!target) return { periods, invoices: [] }
       const previous = previousPeriod(periods, target)
       return { periods, invoices: await byPeriod(previous ? [target, previous] : [target]) }
     }
+    const periodsRequest = getBillingPeriodsApi(signal)
+    const periodData = (load) => dataKey
+      ? periodsRequest.then((periods) => {
+        const target = periods.find((row) => row.code === dataKey)
+        return target ? load({ periodId: target.id }) : []
+      })
+      : load({})
     Promise.all([
-      getBillingPeriodsApi(signal).then(withInvoices),
-      can.fees ? getFeeCatalogApi({ signal }) : Promise.resolve({ feeTypes: [], ratesByFeeType: {} }),
-      orEmpty(can.occupancies, () => getAllOccupanciesApi(signal)),
-      orEmpty(can.apartments, () => getAllApartmentsApi({ signal })),
-      orEmpty(can.households, () => getAllHouseholdsApi(signal)),
-      orEmpty(can.buildings, () => getAllBuildingsApi({ signal })),
-      orEmpty(can.maintenance, () => getMaintenanceFundsApi(signal)),
-      orEmpty(can.maintenance, () => getMaintenanceRoundsApi({}, signal)),
-      orEmpty(can.utilities, () => getAllUtilityBillsApi({}, signal)),
+      periodsRequest.then(withInvoices),
+      can.fees && needsCatalog ? getFeeCatalogApi({ signal }) : Promise.resolve({ feeTypes: [], ratesByFeeType: {} }),
+      orEmpty(can.occupancies && needsPlaces, () => getAllOccupanciesApi(signal)),
+      orEmpty(can.apartments && needsPlaces, () => getAllApartmentsApi({ signal })),
+      orEmpty(can.households && needsPlaces, () => getAllHouseholdsApi(signal)),
+      orEmpty(can.buildings && needsPlaces, () => getAllBuildingsApi({ signal })),
+      orEmpty(can.maintenance && needsPlaces, () => getMaintenanceFundsApi(signal)),
+      orEmpty(can.maintenance && needsRounds, () => getMaintenanceRoundsApi({}, signal)),
+      orEmpty(can.utilities && needsUtilityBills, () => periodData((filters) => getAllUtilityBillsApi(filters, signal))),
     ]).then(([{ periods, invoices }, catalog, occupancies, apartments, households, buildings, maintenanceFunds, maintenanceRounds, utilityBills]) => {
       if (signal.aborted) return
-      setData({ key: dataKey, periods, invoices, ...catalog, occupancies, apartments, households, buildings, maintenanceFunds, maintenanceRounds, utilityBills })
+      setData({ key: loadKey, periods, invoices, ...catalog, occupancies, apartments, households, buildings, maintenanceFunds, maintenanceRounds, utilityBills })
       setLoadedRevision(revision)
       setError('')
     }).catch((err) => {
@@ -90,7 +112,7 @@ export default function FeeWorkflow() {
       setError(apiErrorMessage(err, 'Không tải được danh sách đợt thu.'))
     })
     return () => controller.abort()
-  }, [revision, dataKey, can.fees, can.occupancies, can.apartments, can.households, can.buildings, can.maintenance, can.utilities])
+  }, [revision, dataKey, loadKey, inWorkflow, needsPlaces, needsCatalog, needsRounds, needsUtilityBills, can.fees, can.occupancies, can.apartments, can.households, can.buildings, can.maintenance, can.utilities])
 
   useEffect(() => {
     if (!success) return undefined
@@ -98,9 +120,7 @@ export default function FeeWorkflow() {
     return () => clearTimeout(timer)
   }, [success])
 
-  const requestedStep = parseStep(searchParams.get('buoc'))
   const period = code && data ? data.periods.find((row) => row.code === code) ?? null : null
-  const inWorkflow = Boolean(code || requestedStep)
 
   // Each step is its own history entry, so the browser's Back goes to the previous step.
   const open = useCallback((target, step) => {
@@ -139,7 +159,7 @@ export default function FeeWorkflow() {
   // Opening another period (or the list) waits for its own data; a reload after a change keeps
   // the screen and says it is updating, with the actions that depend on fresh numbers disabled.
   const refreshing = loadedRevision !== revision
-  if (data === null || data.key !== dataKey) {
+  if (data === null || data.key !== loadKey) {
     return (
       <div className="flex flex-col gap-6">
         {banners}
@@ -148,11 +168,23 @@ export default function FeeWorkflow() {
     )
   }
 
+  // A step without a period (e.g. the maintenance fund link) opens it on the newest draft, or on
+  // the newest period when every month has been sent.
+  if (!code && requestedStep > 1) {
+    const newest = [...data.periods].sort((a, b) => b.startDate.localeCompare(a.startDate))
+    const target = newest.find((row) => row.status === 'DRAFT') ?? newest[0]
+    if (target) {
+      const next = new URLSearchParams(searchParams)
+      next.set('ky', target.code)
+      return <Navigate to={`?${next}`} replace />
+    }
+  }
+
   if (!inWorkflow) {
     return (
       <div className="flex flex-col gap-6">
         {banners}
-        <PeriodList data={data} canWrite={can.write} onOpen={open} />
+        <PeriodList data={data} canWrite={can.write} onOpen={open} onDeleted={notify} />
       </div>
     )
   }
@@ -196,8 +228,9 @@ export default function FeeWorkflow() {
       <section aria-labelledby="workflow-step-title" className="flex flex-col gap-5">
         {step === 1 && <PeriodStep {...stepProps} />}
         {step === 2 && <FeeRatesStep {...stepProps} />}
-        {step === 3 && <ExtrasStep {...stepProps} />}
-        {step === 4 && <InvoicesStep {...stepProps} />}
+        {step === 3 && <MaintenanceStep {...stepProps} />}
+        {step === 4 && <UtilityStep {...stepProps} />}
+        {step === 5 && <InvoicesStep {...stepProps} />}
       </section>
     </div>
   )

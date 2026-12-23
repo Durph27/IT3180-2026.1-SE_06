@@ -11,7 +11,7 @@ import { BellIcon } from '../components/Icons'
 export default function NoticesPage({ history = false, summary, onBack }) {
   const { hasRole, hasPermission } = useAuth()
   const allowed = history
-    ? hasRole('ADMIN') && hasPermission('notice.delivery.read')
+    ? hasRole('MANAGER') && hasPermission('notice.delivery.read')
     : hasRole('RESIDENT') && hasPermission('notice.read')
   if (!allowed) return <ForbiddenView onBack={onBack} />
   return <NoticeList history={history} summary={summary} canEdit={history && hasPermission('notice.write')} />

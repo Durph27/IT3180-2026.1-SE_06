@@ -101,10 +101,26 @@ public class ResidenceService {
     public Map<String, Object> end(String model, Map<String, Object> row, LocalDate to) {
         range(date(row, "validFrom"), to);
         rule(date(row, "validTo") == null || !to.isAfter(date(row, "validTo")), "Không kéo dài khoảng cư trú qua lệnh kết thúc.");
-        if (model.equals("HouseholdApartment"))
-            for (var sub : db.where("ServiceSubscription", "occupancyId", row.get("id")))
-                rule(sub.get("validTo") != null && !date(sub, "validTo").isAfter(to), "Cần đóng đăng ký dịch vụ trước khi kết thúc cư trú.");
+        if (model.equals("HouseholdApartment")) endSubscriptions(row, to);
         return db.update(model, row.get("id"), map("validTo", to.toString()));
+    }
+
+    /**
+     * Customer codes follow the apartment, not the household: when a household leaves, its codes end
+     * on the same day and the next household is linked when the provider's next file is imported.
+     * A code whose bills were counted on or after that day keeps the move-out from going through.
+     */
+    private void endSubscriptions(Map<String, Object> occupancy, LocalDate to) {
+        for (var sub : db.where("ServiceSubscription", "occupancyId", occupancy.get("id"))) {
+            if (sub.get("validTo") != null && !date(sub, "validTo").isAfter(to)) continue;
+            for (var bill : db.where("UtilityBill", "subscriptionId", sub.get("id"))) {
+                var period = db.get("BillingPeriod", bill.get("periodId"));
+                rule(date(period, "snapshotDate").isBefore(to), "Mã khách hàng " + sub.get("customerCode") + " đã có hóa đơn tháng "
+                        + date(period, "startDate").getMonthValue() + "/" + date(period, "startDate").getYear() + "; ngày rời căn phải sau ngày chốt của tháng đó.");
+            }
+            rule(date(sub, "validFrom").isBefore(to), "Mã khách hàng " + sub.get("customerCode") + " bắt đầu sau ngày rời căn.");
+            db.update("ServiceSubscription", sub.get("id"), map("validTo", to.toString()));
+        }
     }
 
     private Map<String, Object> head(String household, String memberId) {

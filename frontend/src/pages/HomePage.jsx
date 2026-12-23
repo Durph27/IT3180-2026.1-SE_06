@@ -87,6 +87,7 @@ export default function HomePage() {
   const canViewPayments = hasPermission('payment.read', scope)
   const canRecordPayment = buildingWide && hasPermission('payment.record')
   const canViewMaintenance = buildingWide && hasPermission('maintenance-fund.read')
+  const canViewVoluntary = buildingWide && hasPermission('campaign.read')
   const canManageUsers = buildingWide && hasPermission('user.read')
   const canReadRoles = buildingWide && hasPermission('role.read')
 
@@ -182,6 +183,7 @@ export default function HomePage() {
     canApproveChanges,
     canViewPayments,
     canViewMaintenance,
+    canViewVoluntary,
     canManageUsers,
     canReadRoles,
     canViewFeeTypes,
@@ -260,8 +262,9 @@ export default function HomePage() {
     buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions')) &&
       ['reports', 'Báo cáo tài chính'],
     canViewMaintenance && ['adhocFees', 'Quỹ & đóng góp'],
+    canViewVoluntary && ['voluntaryFunds', 'Quỹ tự nguyện'],
     canViewApartments && buildingWide && ['apartments', 'Hồ sơ căn hộ'],
-    canViewChanges && !canApproveChanges && canViewChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
+    canViewChanges && !canApproveChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
     ownHousehold && householdId && canViewHouseholds && ['family', 'Hộ gia đình'],
     canManageUsers && !isAdminOnly && ['users', 'Quản lý tài khoản'],
   ].filter(Boolean).map(([key, title]) => ({ key, title, to: ROUTES[key] }))

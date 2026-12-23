@@ -60,7 +60,6 @@ export default function IssueConfirmDialog({ period, summary, previousSummary, w
                   <> · tháng trước {formatMoney(previousSummary.total)}{delta !== 0n && <> ({delta > 0n ? 'tăng' : 'giảm'} {formatMoney(delta > 0n ? delta : -delta)})</>}</>
                 )}
               </p>
-              <p className="m-0 mt-1 text-xs text-slate-500">Số người và số xe tính tại ngày {formatDay(period.snapshotDate)}.</p>
               {onReviewBills && (
                 <button type="button" className={`${LINK} mt-2`} onClick={onReviewBills}>Xem và sửa từng phiếu</button>
               )}
