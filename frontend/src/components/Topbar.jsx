@@ -9,7 +9,7 @@ const MENU_ITEM = 'flex min-h-11 w-full cursor-pointer items-center gap-2.5 roun
 
 export default function Topbar({ title, notices, onNoticeSent, isMenuOpen, menuButtonRef, onOpenMenu, onOpenChangePassword, onLogout }) {
   const { user, roles, hasPermission, hasRole } = useAuth()
-  const canSend = hasRole('ADMIN') && hasPermission('notice.write')
+  const canSend = hasRole('MANAGER') && hasPermission('notice.write')
   const [composing, setComposing] = useState(false)
   const [sent, setSent] = useState(null)
   const unread = notices?.summary?.unread ?? 0

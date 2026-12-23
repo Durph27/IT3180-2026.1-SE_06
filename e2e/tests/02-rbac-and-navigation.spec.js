@@ -3,13 +3,14 @@ import { SEED_V8 } from '../fixtures/env.js'
 import { ShellPage } from '../pages/shell.page.js'
 
 test.describe('02 - RBAC & Navigation (RBAC)', () => {
-  test('FTC-RBAC-01 @smoke ADMIN sees only system & notice administration menus', async ({ roleContext }) => {
+  test('FTC-RBAC-01 @smoke ADMIN sees system menus without notice controls', async ({ roleContext }) => {
     const ctx = await roleContext('admin')
     const page = await ctx.newPage()
     const shell = new ShellPage(page)
     await page.goto('/tong-quan')
     const links = await shell.navLinks()
-    expect(links.some((l) => l.includes('Thông báo đã gửi'))).toBe(true)
+    expect(links.some((l) => l.includes('Thông báo đã gửi'))).toBe(false)
+    await expect(page.getByRole('button', { name: 'Gửi thông báo' })).toHaveCount(0)
     expect(links.some((l) => l.includes('Quản lý tài khoản'))).toBe(true)
     expect(links.some((l) => l.includes('Nhật ký kiểm toán'))).toBe(true)
     expect(links.some((l) => l.includes('Thu phí') || l.includes('Khoản thu'))).toBe(false)
@@ -25,6 +26,8 @@ test.describe('02 - RBAC & Navigation (RBAC)', () => {
     await mgrPage.goto('/khoan-thu')
     await expect(mgrPage).toHaveTitle(/Thu phí · BlueMoon/)
     const mgrLinks = await mgrShell.navLinks()
+    expect(mgrLinks.some((l) => l.includes('Thông báo đã gửi'))).toBe(true)
+    await expect(mgrPage.getByRole('button', { name: 'Gửi thông báo' })).toBeVisible()
     expect(mgrLinks.some((l) => l.includes('Nhân khẩu'))).toBe(true)
     expect(mgrLinks.some((l) => l.includes('Phản ánh'))).toBe(true)
     expect(mgrLinks.some((l) => l.includes('Nhật ký kiểm toán'))).toBe(false)

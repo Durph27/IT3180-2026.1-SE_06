@@ -136,9 +136,9 @@ cho kỳ đã phát hành; xem [quy tắc](design.md#7-thu-hộ-và-đối-soát
 
 | Method | Path | Mục đích | Request | Response | Quyền |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/notices` | Lịch sử gửi của ADMIN | — | 200 NoticePage | `notice.delivery.read` |
-| POST | `/notices` | ADMIN gửi đến toàn bộ tài khoản cư dân đang hoạt động | NoticeCreate, Idempotency-Key | 201 Notice | `notice.write` |
-| PUT | `/notices/{id}` | ADMIN cập nhật và báo lại cho người nhận ban đầu | NoticeUpdate, Idempotency-Key | 200 Notice | `notice.write` |
+| GET | `/notices` | Lịch sử gửi của MANAGER | — | 200 NoticePage | `notice.delivery.read` |
+| POST | `/notices` | MANAGER gửi đến toàn bộ tài khoản cư dân đang hoạt động | NoticeCreate, Idempotency-Key | 201 Notice | `notice.write` |
+| PUT | `/notices/{id}` | MANAGER cập nhật và báo lại cho người nhận ban đầu | NoticeUpdate, Idempotency-Key | 200 Notice | `notice.write` |
 | GET | `/notices/{id}` | Chi tiết thông báo đã gửi | — | 200 Notice | `notice.delivery.read` |
 | GET | `/me/notice-recipients` | Hộp thư cá nhân | — | 200 NoticeRecipientPage | `notice.read` |
 | GET | `/me/notice-recipients/summary` | Số tin và số chưa đọc, hỗ trợ long polling | — | 200 NoticeSummary hoặc 204 | `notice.read` |

@@ -52,9 +52,9 @@ async function click(element) {
   await settle()
 }
 
-test('admin sends from the header without supplying recipient IDs', async () => {
+test('manager sends from the header without supplying recipient IDs', async () => {
   const requests = []
-  await mount('ADMIN', h(Topbar, { title: 'Tổng quan' }), config => {
+  await mount('MANAGER', h(Topbar, { title: 'Tổng quan' }), config => {
     requests.push(config)
     return config.method === 'post' ? { recipientCount: 12 } : { content: [], totalPages: 0 }
   })
@@ -77,7 +77,7 @@ test('admin sends from the header without supplying recipient IDs', async () => 
 
 test('sent history only edits an existing notice and sends its original version', async () => {
   const requests = []
-  await mount('ADMIN', h(NoticesPage, { history: true }), config => {
+  await mount('MANAGER', h(NoticesPage, { history: true }), config => {
     requests.push(config)
     if (config.method === 'put') return { ...notice, version: 2, recipientCount: 10 }
     return { content: [notice], totalPages: 1 }
@@ -102,7 +102,7 @@ test('sent history only edits an existing notice and sends its original version'
   assert.equal(requests.some(r => r.method === 'post'), false)
 })
 
-for (const role of ['RESIDENT', 'MANAGER', 'ACCOUNTANT', 'AUTHORITY']) {
+for (const role of ['RESIDENT', 'ADMIN', 'ACCOUNTANT', 'AUTHORITY']) {
   test(`${role} cannot open sent history or send`, async () => {
     let requests = 0
     await mount(role, h('div', null, h(Topbar), h(NoticesPage, { history: true })), () => { requests++ })

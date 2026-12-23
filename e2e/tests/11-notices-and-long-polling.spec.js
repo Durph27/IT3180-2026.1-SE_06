@@ -2,16 +2,16 @@ import { test, expect } from '../fixtures/test-fixtures.js'
 import { ApiClient } from '../fixtures/api-client.js'
 
 test.describe('11 - Notices & Long Polling (NTC)', () => {
-  test('FTC-NTC-01..04 / ITC-NTC-01 @smoke ADMIN broadcasts notice -> RESIDENT receives & marks read', async ({
-    adminApi,
+  test('FTC-NTC-01..04 / ITC-NTC-01 @smoke MANAGER broadcasts notice -> RESIDENT receives & marks read', async ({
+    managerApi,
     resident1Api,
     roleContext,
     runId,
   }) => {
     const title = `[E2E] Thông báo cắt nước ${runId.slice(-4)}`
     const idemKey = ApiClient.newIdempotencyKey('notice-e2e')
-    const notice = await adminApi.expectOk(
-      adminApi.post(
+    const notice = await managerApi.expectOk(
+      managerApi.post(
         '/notices',
         {
           title,
@@ -24,7 +24,7 @@ test.describe('11 - Notices & Long Polling (NTC)', () => {
     )
 
     // Replay same Idempotency-Key must not create duplicate notice
-    const replay = await adminApi.post(
+    const replay = await managerApi.post(
       '/notices',
       {
         title,
@@ -36,11 +36,11 @@ test.describe('11 - Notices & Long Polling (NTC)', () => {
     expect(replay.ok).toBe(true)
     expect(replay.data.id).toBe(notice.id)
 
-    // ADMIN sees sent history
-    const adminCtx = await roleContext('admin')
-    const adminPage = await adminCtx.newPage()
-    await adminPage.goto('/thong-bao/da-gui')
-    await expect(adminPage.locator('#main-content')).toContainText(title)
+    // MANAGER sees sent history
+    const managerCtx = await roleContext('manager')
+    const managerPage = await managerCtx.newPage()
+    await managerPage.goto('/thong-bao/da-gui')
+    await expect(managerPage.locator('#main-content')).toContainText(title)
 
     // RESIDENT inbox receives notice
     const resCtx = await roleContext('resident1')
@@ -64,7 +64,7 @@ test.describe('11 - Notices & Long Polling (NTC)', () => {
         resident1Api.get('/me/notice-recipients/summary'),
         'GET notice summary after read-all'
       )
-      expect(after.unreadCount).toBe(0)
+      expect(after.unread).toBe(0)
     }
   })
 

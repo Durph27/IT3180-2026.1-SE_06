@@ -7500,7 +7500,7 @@
         ],
         "summary": "Lịch sử thông báo đã gửi",
         "operationId": "get_notices",
-        "description": "Chỉ ADMIN. Mới nhất trước, kèm số người nhận và số người đã đọc.",
+        "description": "Chỉ MANAGER. Mới nhất trước, kèm số người nhận và số người đã đọc.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Page"
@@ -7574,7 +7574,7 @@
         ],
         "summary": "Gửi thông báo đến tất cả cư dân",
         "operationId": "post_notices",
-        "description": "Chỉ ADMIN. Hệ thống xác định toàn bộ tài khoản RESIDENT đang hoạt động và tạo hộp thư IN_APP trong cùng giao dịch.",
+        "description": "Chỉ MANAGER. Hệ thống xác định toàn bộ tài khoản RESIDENT đang hoạt động và tạo hộp thư IN_APP trong cùng giao dịch.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -7657,7 +7657,7 @@
         ],
         "summary": "Chi tiết thông báo đã gửi",
         "operationId": "get_notices_by_id",
-        "description": "Chỉ ADMIN.",
+        "description": "Chỉ MANAGER.",
         "parameters": [
           {
             "name": "id",
@@ -7725,7 +7725,7 @@
         ],
         "summary": "Cập nhật thông báo đã gửi",
         "operationId": "put_notices_by_id",
-        "description": "Chỉ ADMIN. Giữ nguyên người nhận. Khi nội dung thay đổi, đặt lại trạng thái chưa đọc và báo lại cho cư dân. Trả 409 nếu phiên bản đã cũ.",
+        "description": "Chỉ MANAGER. Giữ nguyên người nhận. Khi nội dung thay đổi, đặt lại trạng thái chưa đọc và báo lại cho cư dân. Trả 409 nếu phiên bản đã cũ.",
         "parameters": [
           {
             "name": "id",

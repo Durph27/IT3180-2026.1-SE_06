@@ -98,8 +98,8 @@ tra nghiệp vụ. Vai trò khởi tạo đề xuất:
 
 | Role | Nhóm quyền seed | Phạm vi |
 | --- | --- | --- |
-| ADMIN (Quản trị hệ thống) | user.read/write/manage, role.read/write, rbac.manage, audit.read, notice.write, notice.delivery.read | Hệ thống; không xem cư trú, không xem phí |
-| MANAGER (Ban quản trị) | Toàn bộ cư trú (tòa nhà, căn hộ, hộ, nhân khẩu, biến động, xe); xem thu phí: mọi quyền `.read` của biểu phí/kỳ thu/bảng kê/thanh toán/biên lai/quỹ bảo trì/đóng góp và report (trừ export); user.read/write/manage; ticket | Chung cư; không tạo/phát hành/khóa kỳ thu, không lập bảng kê, không thu tiền, không gán vai trò |
+| ADMIN (Quản trị hệ thống) | user.read/write/manage, role.read/write, rbac.manage, audit.read | Hệ thống; không xem cư trú, không xem phí |
+| MANAGER (Ban quản trị) | Toàn bộ cư trú (tòa nhà, căn hộ, hộ, nhân khẩu, biến động, xe); xem thu phí: mọi quyền `.read` của biểu phí/kỳ thu/bảng kê/thanh toán/biên lai/quỹ bảo trì/đóng góp và report (trừ export); user.read/write/manage; ticket; notice.write, notice.delivery.read | Chung cư; không tạo/phát hành/khóa kỳ thu, không lập bảng kê, không thu tiền, không gán vai trò |
 | ACCOUNTANT (Kế toán) | Toàn bộ nghiệp vụ phí: biểu phí, tạo/phát hành/khóa kỳ thu, lập bảng kê, thu tiền, biên lai, báo cáo, quỹ bảo trì, đóng góp, thu hộ, đối soát; notice.remind; building.read, apartment.read, household.read, occupancy.read làm ngữ cảnh | Chung cư; không đọc nhân khẩu, thành viên hộ hay biến động cư trú |
 | AUTHORITY | building.read, apartment.read, household.read, occupancy.read, resident.read, resident.identity.read, residence-change.read | Tra cứu cư trú toàn chung cư; không ghi và không xem tài chính |
 | RESIDENT | Đọc dữ liệu hộ/căn hộ/cư trú/xe/phí/kỳ/bảng kê/đóng góp/thu hộ/thanh toán; residence-change.read/write, contribution.read/write, payment-intent.read/create, notice.read, ticket.read/write/update | Hộ của tài khoản và hộp thư cá nhân |
@@ -114,7 +114,7 @@ hiện tại. User nhân viên residentId null vẫn đăng nhập được. Inv
 kiểm tra hộ qua occupancy; householdId từ client không chứng minh quyền.
 Khi membership kết thúc, cư dân mất quyền hộ, quản lý hỗ trợ tra cứu lịch sử.
 Lọc phạm vi trước đếm và phân trang. Che identityNo của người khác trừ chính
-chủ hoặc resident.identity.read. Thông báo chỉ người nhận hoặc ADMIN có notice.delivery.read,
+chủ hoặc resident.identity.read. Thông báo chỉ người nhận hoặc MANAGER có notice.delivery.read,
 đánh dấu đọc chỉ user chủ recipient. Cư dân chỉ ticket của hộ. Không có vai trò STAFF. Ngoài phạm vi xem trả 404. Audit chỉ audit.read được xem sau khi che.
 
 ## 4. Căn hộ và cư trú
@@ -365,7 +365,7 @@ khác ID nhưng cùng transaction/amount/currency là DUPLICATE, khác tham chi�
 
 ### US15 và US16
 
-Chỉ ADMIN gửi, cập nhật và xem lịch sử. POST /notices yêu cầu Idempotency-Key, title
+Chỉ MANAGER gửi, cập nhật và xem lịch sử. POST /notices yêu cầu Idempotency-Key, title
 (1–160 ký tự), body (1–5000 ký tự) và noticeType (GENERAL, POWER, WATER hoặc URGENT).
 Hệ thống chốt danh sách tài khoản ACTIVE có vai trò RESIDENT tại thời điểm gửi,
 kể cả người chưa liên kết hộ. Mỗi tài khoản nhận đúng một bản IN_APP. Khi không
