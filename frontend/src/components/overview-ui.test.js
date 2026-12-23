@@ -264,3 +264,83 @@ test('RESIDENT dashboard loads scoped household metrics and renders friendly roo
   assert.ok(select)
   assert.match(select.options[0].textContent, /Phòng P1001 · Hộ HO-1/)
 })
+
+const metrics = () => Array.from(document.querySelectorAll('.overview-metrics strong'), (node) => node.textContent)
+
+test('ADMIN counts account statuses beyond the first page and reports a genuine zero roles', async () => {
+  adapter((config) => {
+    if (config.url === '/roles') return response(config, { content: [] })
+    if (config.url !== '/users') return mockStandardApi(config)
+    const content = config.params.page === 0
+      ? Array.from({ length: 100 }, () => ({ status: 'ACTIVE' }))
+      : [{ status: 'LOCKED' }]
+    return response(config, { content, totalElements: 101, totalPages: 2 })
+  })
+  await renderHome('ADMIN')
+  assert.deepEqual(metrics(), ['101', '100', '1', '0'])
+  assert.match(document.body.textContent, /99%/)
+})
+
+test('AUTHORITY includes approved changes beyond the first page when calculating residence status', async () => {
+  adapter((config) => {
+    if (config.url !== '/residence-changes') return mockStandardApi(config)
+    const content = config.params.page === 1 ? [{
+      id: 'rc-101', householdId: 'hh-1', residentId: 'r1', changeType: 'TEMPORARY_RESIDENCE',
+      status: 'APPROVED', effectiveFrom: '2020-01-01',
+    }] : []
+    return response(config, { content, totalPages: 2 })
+  })
+  await renderHome('AUTHORITY')
+  const changes = requests.filter((config) => config.url === '/residence-changes')
+  assert.deepEqual(changes.map((config) => config.params.page), [0, 1])
+  assert.ok(changes.every((config) => config.params.status === 'APPROVED'))
+  assert.deepEqual(metrics(), ['1', '0', '1', '0'])
+})
+
+test('RESIDENT uses the pending count for the selected household, independently of recent requests', async () => {
+  adapter((config) => {
+    if (config.url === '/residence-changes' && config.params.status === 'PENDING') {
+      return response(config, { content: [], totalElements: config.params.householdId === 'hh-1' ? 17 : 9 })
+    }
+    return mockStandardApi(config)
+  })
+  await renderHome('RESIDENT', { householdIds: ['hh-1', 'hh-2'] })
+  assert.equal(metrics()[3], '17')
+  const select = document.getElementById('dashboard-household')
+  requests = []
+  await act(async () => {
+    select.value = 'hh-2'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  assert.equal(metrics()[3], '9')
+  for (const request of requests.filter(({ url }) => ['/invoices', '/payments', '/residence-changes'].includes(url))) {
+    assert.equal(request.params.householdId, 'hh-2')
+  }
+  assert.ok(requests.some(({ url }) => url === '/households/hh-2/members'))
+})
+
+test('ACCOUNTANT keeps independent data on invoice failure and can retry successfully', async () => {
+  adapter((config) => config.url === '/invoices' ? response(config, {}, 500) : mockStandardApi(config))
+  await renderHome('ACCOUNTANT')
+  assert.match(document.querySelector('[role="alert"]').textContent, /Làm mới/)
+  assert.deepEqual(metrics(), ['—', '—', '—', '15.000.000 ₫'])
+  assert.ok(!document.getElementById('overview-billing-title'))
+  assert.match(document.body.textContent, /PAY-202611-01/)
+
+  adapter(mockStandardApi)
+  await act(async () => document.querySelector('.overview-heading button').click())
+  assert.equal(document.querySelector('[role="alert"]'), null)
+  assert.equal(metrics()[0], '1.000.000 ₫')
+  assert.match(document.body.textContent, /40%/)
+})
+
+test('RESIDENT does not see a paid-up message when invoices cannot load or a QR action without permission', async () => {
+  adapter((config) => config.url === '/invoices' ? response(config, {}, 500) : mockStandardApi(config))
+  await renderHome('RESIDENT', { permissions: ROLE_PERMISSIONS.RESIDENT.filter((p) => p !== 'payment-intent.create') })
+  assert.deepEqual(metrics().slice(0, 2), ['—', '—'])
+  assert.doesNotMatch(document.body.textContent, /Đã hoàn thành|đã hoàn thành|Không còn khoản nợ/)
+  adapter(mockStandardApi)
+  await act(async () => document.querySelector('.overview-heading button').click())
+  assert.equal(metrics()[0], '600.000 ₫')
+  assert.doesNotMatch(document.body.textContent, /Thanh toán QR/)
+})

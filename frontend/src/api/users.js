@@ -37,8 +37,8 @@ export async function createUserApi({ username, displayName, password, residentI
   return response.data
 }
 
-export async function getRolesApi() {
-  const response = await api.get('/roles', { params: { page: 0, size: 100 } })
+export async function getRolesApi(signal) {
+  const response = await api.get('/roles', { params: { page: 0, size: 100 }, signal })
   return response.data.content
 }
 

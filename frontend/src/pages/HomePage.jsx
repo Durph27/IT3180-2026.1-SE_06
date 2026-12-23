@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { ROUTES } from '../routes'
 import { formatDate, formatMoney, STAFF_ROLES } from '../utils/billingUtils'
@@ -9,9 +8,9 @@ import { getBillingPeriodsApi, getFeeTypesApi, getInvoicesApi, getOpenInvoicesAp
 import { getAllHouseholdsApi } from '../api/households'
 import { getMaintenanceFundsApi } from '../api/maintenance'
 import { getAllPaymentsApi } from '../api/payments'
-import { getResidenceChangesApi } from '../api/residenceChanges'
+import { getAllResidenceChangesApi, getResidenceChangesApi } from '../api/residenceChanges'
 import { getAllHouseholdMembersHistoryApi, getAllOccupanciesHistoryApi, getAllResidentsApi } from '../api/residents'
-import { getRolesApi, getUsersApi } from '../api/users'
+import { getRolesApi, getAllUsersApi } from '../api/users'
 import { buildResidentDirectory, summarizeResidentDirectory } from '../utils/residentDirectoryUtils'
 import {
   formatHouseholdDisplayLabel,
@@ -19,9 +18,8 @@ import {
   summarizeBillingOverview,
   summarizeResidentOverview,
 } from '../utils/overviewUtils'
-import PageHeader from '../components/PageHeader'
-import StatCard from '../components/StatCard'
-import StatusBadge from '../components/StatusBadge'
+import { AccountOverview, OverviewMetric } from '../components/OverviewStats'
+import './overview.css'
 import DueDateAlertBanner from '../components/DueDateAlertBanner'
 import {
   BillingProgressCard,
@@ -43,8 +41,17 @@ import {
   WalletIcon,
 } from '../components/Icons'
 
-function settledValue(result, fallback) {
-  return result?.status === 'fulfilled' ? result.value : fallback
+// Keep successful panels usable when one of the independent requests fails.
+async function collect(requests, failures) {
+  const entries = await Promise.all(Object.entries(requests).map(async ([key, request]) => {
+    try {
+      return [key, await request]
+    } catch {
+      failures.add(key)
+      return [key, []]
+    }
+  }))
+  return Object.fromEntries(entries)
 }
 
 export default function HomePage() {
@@ -84,8 +91,14 @@ export default function HomePage() {
   const canManageUsers = buildingWide && hasPermission('user.read')
   const canReadRoles = buildingWide && hasPermission('role.read')
 
+  const canViewFeeTypes = ownHousehold && hasPermission('fee-type.read', scope)
   const shouldLoadData = buildingWide || (ownHousehold && Boolean(householdId))
-  const loadKey = `${user?.id || ''}|${buildingWide ? 'staff' : householdId || 'none'}|${refreshTick}`
+  const loadKey = JSON.stringify([
+    user?.id, buildingWide, householdId, refreshTick, isAdminOnly, isAuthorityOnly, isAccountantOnly,
+    canViewApartments, canViewHouseholds, canViewResidents, canViewOccupancies, canViewChanges,
+    canApproveChanges, canViewBilling, canViewPayments, canViewMaintenance, canManageUsers,
+    canReadRoles, canViewFeeTypes,
+  ])
   const isLoaded = loaded?.key === loadKey
   const loading = shouldLoadData && !isLoaded
 
@@ -94,108 +107,70 @@ export default function HomePage() {
     const controller = new AbortController()
     const { signal } = controller
 
-    if (buildingWide) {
-      Promise.allSettled([
-        canViewApartments ? getAllApartmentsApi({ signal }) : Promise.resolve([]),
-        canViewHouseholds ? getAllHouseholdsApi(signal) : Promise.resolve([]),
-        canViewResidents ? getAllResidentsApi(signal) : Promise.resolve([]),
-        canViewOccupancies ? getAllOccupanciesHistoryApi(signal) : Promise.resolve([]),
-        canViewChanges
-          ? getResidenceChangesApi(
-              canApproveChanges
-                ? { status: 'PENDING', size: 5, sort: 'effectiveFrom,desc' }
-                : { status: 'APPROVED', size: 5, sort: 'effectiveFrom,desc' },
-              signal
-            )
-          : Promise.resolve({ content: [], totalElements: 0 }),
-        canViewBilling ? getBillingPeriodsApi(signal) : Promise.resolve([]),
-        canViewPayments ? getAllPaymentsApi({}, signal) : Promise.resolve([]),
-        canViewMaintenance ? getMaintenanceFundsApi(signal) : Promise.resolve([]),
-        isAdminOnly && canManageUsers ? getUsersApi(0, 100) : Promise.resolve({ content: [], totalElements: 0 }),
-        isAdminOnly && canReadRoles ? getRolesApi() : Promise.resolve([]),
-      ]).then(async (results) => {
-        if (signal.aborted) return
-        const apartments = settledValue(results[0], [])
-        const households = settledValue(results[1], [])
-        const residents = settledValue(results[2], [])
-        const occupancies = settledValue(results[3], [])
-        const changePage = settledValue(results[4], { content: [], totalElements: 0 })
-        const periods = settledValue(results[5], [])
-        const payments = settledValue(results[6], [])
-        const maintenanceFunds = settledValue(results[7], [])
-        const usersPage = settledValue(results[8], { content: [], totalElements: 0 })
-        const systemRoles = settledValue(results[9], [])
+    const failures = new Set()
 
-        const currentPeriod = summarizeBillingOverview({ periods }).currentPeriod
-        const [invoicesRes, memberListsRes, approvedChangesRes] = await Promise.allSettled([
-          canViewBilling && currentPeriod
-            ? getInvoicesApi({ periodId: currentPeriod.id }, signal)
-            : Promise.resolve([]),
-          canViewHouseholds && canViewResidents && (isAuthorityOnly || households.length <= 50)
-            ? Promise.all(households.map((hh) => getAllHouseholdMembersHistoryApi(hh.id, signal).catch(() => [])))
-            : Promise.resolve([]),
-          isAuthorityOnly && canViewChanges
-            ? getResidenceChangesApi({ status: 'APPROVED', size: 100, sort: 'effectiveFrom,desc' }, signal)
-            : Promise.resolve({ content: [] }),
-        ])
+    async function load() {
+      const changesQuery = { sort: 'effectiveFrom,desc', size: 5 }
+      const needsResidence = !isAccountantOnly && !isAdminOnly
+      const shared = {
+        apartments: needsResidence && canViewApartments ? getAllApartmentsApi({ signal }) : [],
+        households: needsResidence && canViewHouseholds ? getAllHouseholdsApi(signal) : [],
+        occupancies: (isAuthorityOnly || householdId) && canViewOccupancies ? getAllOccupanciesHistoryApi(signal) : [],
+        periods: canViewBilling ? getBillingPeriodsApi(signal) : [],
+        payments: canViewPayments ? getAllPaymentsApi(householdId ? { householdId } : {}, signal) : [],
+      }
 
-        if (signal.aborted) return
+      if (householdId) {
+        const data = await collect({
+          ...shared,
+          members: canViewResidents ? getAllHouseholdMembersHistoryApi(householdId, signal) : [],
+          openInvoices: canViewBilling ? getOpenInvoicesApi({ householdId }, signal) : [],
+          feeTypes: canViewFeeTypes ? getFeeTypesApi(signal) : [],
+          changePage: canViewChanges ? getResidenceChangesApi({ ...changesQuery, householdId }, signal) : null,
+          pendingPage: canViewChanges
+            ? getResidenceChangesApi({ householdId, status: 'PENDING', size: 1 }, signal)
+            : null,
+        }, failures)
+        if (!signal.aborted) setLoaded({ key: loadKey, mode: 'resident', failures, ...data })
+        return
+      }
 
+      const data = await collect({
+        ...shared,
+        residents: needsResidence && canViewResidents ? getAllResidentsApi(signal) : [],
+        changePage: canViewChanges && canApproveChanges
+          ? getResidenceChangesApi({ ...changesQuery, status: 'PENDING' }, signal)
+          : null,
+        approvedChangesForDir: isAuthorityOnly && canViewChanges
+          ? getAllResidenceChangesApi({ status: 'APPROVED', sort: changesQuery.sort }, signal)
+          : [],
+        maintenanceFunds: canViewMaintenance ? getMaintenanceFundsApi(signal) : [],
+        users: isAdminOnly && canManageUsers ? getAllUsersApi(signal) : [],
+        systemRoles: isAdminOnly && canReadRoles ? getRolesApi(signal) : [],
+      }, failures)
+      if (signal.aborted) return
+
+      const { currentPeriod } = summarizeBillingOverview({ periods: data.periods })
+      const details = await collect({
+        invoices: currentPeriod ? getInvoicesApi({ periodId: currentPeriod.id }, signal) : [],
+        memberLists: isAuthorityOnly && canViewHouseholds && canViewResidents
+          ? Promise.all(data.households.map((hh) => getAllHouseholdMembersHistoryApi(hh.id, signal)))
+          : [],
+      }, failures)
+      if (!signal.aborted) {
         setLoaded({
-          key: loadKey,
-          mode: 'staff',
-          apartments,
-          households,
-          residents,
-          occupancies,
-          memberships: settledValue(memberListsRes, []).flat(),
-          changePage,
-          approvedChangesForDir: settledValue(approvedChangesRes, { content: [] }).content || [],
-          periods,
-          invoices: settledValue(invoicesRes, []),
-          payments,
-          maintenanceFunds,
-          usersPage,
-          systemRoles,
+          key: loadKey, mode: 'staff', failures, ...data,
+          invoices: details.invoices, memberships: details.memberLists.flat(),
         })
-      })
-    } else if (householdId) {
-      const canFeeType = hasPermission('fee-type.read', { householdId })
-      Promise.allSettled([
-        canViewHouseholds ? getAllHouseholdsApi(signal) : Promise.resolve([]),
-        canViewApartments ? getAllApartmentsApi({ signal }) : Promise.resolve([]),
-        canViewOccupancies ? getAllOccupanciesHistoryApi(signal) : Promise.resolve([]),
-        canViewResidents ? getAllHouseholdMembersHistoryApi(householdId, signal) : Promise.resolve([]),
-        canViewBilling ? getOpenInvoicesApi({ householdId }, signal) : Promise.resolve([]),
-        canViewBilling ? getBillingPeriodsApi(signal) : Promise.resolve([]),
-        canFeeType ? getFeeTypesApi(signal) : Promise.resolve([]),
-        canViewChanges
-          ? getResidenceChangesApi({ householdId, size: 5, sort: 'effectiveFrom,desc' }, signal)
-          : Promise.resolve({ content: [], totalElements: 0 }),
-        canViewPayments ? getAllPaymentsApi({ householdId }, signal) : Promise.resolve([]),
-      ]).then((results) => {
-        if (signal.aborted) return
-        setLoaded({
-          key: loadKey,
-          mode: 'resident',
-          households: settledValue(results[0], []),
-          apartments: settledValue(results[1], []),
-          occupancies: settledValue(results[2], []),
-          members: settledValue(results[3], []),
-          openInvoices: settledValue(results[4], []),
-          periods: settledValue(results[5], []),
-          feeTypes: settledValue(results[6], []),
-          changePage: settledValue(results[7], { content: [], totalElements: 0 }),
-          payments: settledValue(results[8], []),
-        })
-      })
+      }
     }
 
+    load()
     return () => controller.abort()
   }, [
     shouldLoadData,
     loadKey,
-    buildingWide,
+    isAccountantOnly,
     householdId,
     isAdminOnly,
     isAuthorityOnly,
@@ -208,9 +183,10 @@ export default function HomePage() {
     canApproveChanges,
     canViewPayments,
     canViewMaintenance,
+    canViewVoluntary,
     canManageUsers,
     canReadRoles,
-    hasPermission,
+    canViewFeeTypes,
   ])
 
   const apartmentSummary = useMemo(
@@ -218,21 +194,22 @@ export default function HomePage() {
     [isLoaded, loaded]
   )
 
+  const directoryData = isLoaded && isAuthorityOnly ? loaded : null
   const residenceBreakdown = useMemo(() => {
-    if (!isLoaded || loaded.mode !== 'staff' || !loaded.residents.length) {
+    if (!directoryData?.residents.length) {
       return { total: 0, permanent: 0, temporaryResidence: 0, temporaryAbsence: 0, movedOut: 0, unassigned: 0 }
     }
     const directory = buildResidentDirectory({
-      residents: loaded.residents,
-      households: loaded.households,
-      memberships: loaded.memberships,
-      occupancies: loaded.occupancies,
-      apartments: loaded.apartments,
-      residenceChanges: loaded.approvedChangesForDir,
+      residents: directoryData.residents,
+      households: directoryData.households,
+      memberships: directoryData.memberships,
+      occupancies: directoryData.occupancies,
+      apartments: directoryData.apartments,
+      residenceChanges: directoryData.approvedChangesForDir,
       at: todayInVietnam(),
     })
     return summarizeResidentDirectory(directory)
-  }, [isLoaded, loaded])
+  }, [directoryData])
 
   const billingSummary = useMemo(() => {
     if (!isLoaded || loaded.mode !== 'staff') {
@@ -266,155 +243,91 @@ export default function HomePage() {
     if (!isLoaded || loaded.mode !== 'staff') {
       return { totalUsers: 0, activeUsers: 0, lockedUsers: 0, roleCount: 0 }
     }
-    const users = loaded.usersPage?.content || []
-    const totalUsers = loaded.usersPage?.totalElements ?? users.length
+    const users = loaded.users
+    const totalUsers = users.length
     const activeUsers = users.filter((u) => u.status === 'ACTIVE').length
-    const lockedUsers = users.filter((u) => u.status !== 'ACTIVE').length
+    const lockedUsers = users.filter((u) => u.status === 'LOCKED').length
     const roleCount = Array.isArray(loaded.systemRoles) ? loaded.systemRoles.length : 0
     return { totalUsers, activeUsers, lockedUsers, roleCount }
   }, [isLoaded, loaded])
 
-  const quickLinks = useMemo(() => {
-    const links = []
-    if (canViewApartments && buildingWide) {
-      links.push({
-        key: 'apartments',
-        to: ROUTES.apartments,
-        title: 'Hồ sơ căn hộ',
-        description: 'Tra cứu mã căn hộ, diện tích và trạng thái ở.',
-      })
-    }
-    if (canViewResidents && canViewHouseholds && buildingWide) {
-      links.push({
-        key: 'residents',
-        to: ROUTES.residents,
-        title: isAuthorityOnly ? 'Rà soát lưu trú & Xuất Excel' : 'Nhân khẩu & Lưu trú',
-        description: 'Tìm kiếm đa tiêu chí, dòng thời gian và xuất Excel.',
-      })
-    }
-    if (canViewChanges) {
-      links.push({
-        key: 'residenceChanges',
-        to: ROUTES.residenceChanges,
-        title: 'Tạm trú, tạm vắng',
-        description: canApproveChanges
-          ? 'Tiếp nhận và duyệt biến động cư trú.'
-          : ownHousehold
-            ? 'Đăng ký tạm trú, tạm vắng cho hộ.'
-            : 'Theo dõi hồ sơ biến động cư trú.',
-      })
-    }
-    if (canViewBilling) {
-      links.push({
-        key: 'billing',
-        to: ROUTES.billing,
-        title: ownHousehold ? 'Khoản thu của hộ' : 'Thu phí',
-        description: ownHousehold
-          ? 'Xem phiếu báo phí và công nợ từng tháng.'
-          : canGenerateInvoices
-            ? 'Lập đợt thu: phí định kỳ, bảo trì, điện nước, phiếu báo phí.'
-            : 'Theo dõi phiếu báo phí từng tháng.',
-      })
-    }
-    if (canViewPayments) {
-      links.push({
-        key: 'payments',
-        to: ROUTES.payments,
-        title: ownHousehold ? 'Lịch sử nộp tiền' : 'Sổ thu tiền',
-        description: ownHousehold
-          ? 'Xem biên lai điện tử các lần nộp tiền.'
-          : canRecordPayment
-            ? 'Ghi nhận thanh toán, in và tải biên lai PDF.'
-            : 'Theo dõi lịch sử thu tiền và biên lai điện tử.',
-      })
-    }
-    if (buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions'))) {
-      links.push({
-        key: 'reports',
-        to: ROUTES.reports,
-        title: 'Báo cáo tài chính',
-        description: hasPermission('report.export')
-          ? 'Thống kê doanh thu, nợ đọng và xuất báo cáo CSV/Excel.'
-          : 'Theo dõi tổng thu, nợ đọng và đóng góp tự nguyện.',
-      })
-    }
-    if (canViewVoluntary) {
-      links.push({
-        key: 'maintenanceFunds',
-        to: ROUTES.voluntaryFunds,
-        title: 'Quỹ tự nguyện',
-        description: 'Các cuộc vận động đóng góp tự nguyện.',
-      })
-    }
-    if (ownHousehold && householdId && canViewHouseholds) {
-      links.push({
-        key: 'family',
-        to: ROUTES.family,
-        title: 'Hộ gia đình',
-        description: 'Xem thành viên đang cư trú trong hộ.',
-      })
-    }
-    if (canManageUsers) {
-      links.push({
-        key: 'users',
-        to: ROUTES.users,
-        title: 'Quản lý tài khoản',
-        description: hasPermission('rbac.manage')
-          ? 'Quản lý người dùng, phân vai trò và bảo mật.'
-          : 'Tạo, khóa/mở khóa tài khoản trong hệ thống.',
-      })
-    }
-    return links
-  }, [
-    buildingWide,
-    ownHousehold,
-    isAuthorityOnly,
-    householdId,
-    canViewApartments,
-    canViewResidents,
-    canViewHouseholds,
-    canViewChanges,
-    canApproveChanges,
-    canViewBilling,
-    canGenerateInvoices,
-    canViewPayments,
-    canRecordPayment,
-    canViewVoluntary,
-    canManageUsers,
-    hasPermission,
-  ])
+  const quickLinks = [
+    canApproveChanges && canViewChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
+    canManageUsers && isAdminOnly && ['users', 'Quản lý tài khoản'],
+    hasPermission('audit.read') && ['auditLogs', 'Nhật ký kiểm toán'],
+    canViewResidents && canViewHouseholds && buildingWide &&
+      ['residents', isAuthorityOnly ? 'Rà soát lưu trú & Xuất Excel' : 'Nhân khẩu & Lưu trú'],
+    canViewBilling && ['billing', ownHousehold ? 'Khoản thu của hộ' : 'Thu phí'],
+    canViewPayments && ['payments', ownHousehold ? 'Lịch sử nộp tiền' : 'Sổ thu tiền'],
+    buildingWide && (hasPermission('report.revenue') || hasPermission('report.debts') || hasPermission('report.contributions')) &&
+      ['reports', 'Báo cáo tài chính'],
+    canViewMaintenance && ['adhocFees', 'Quỹ & đóng góp'],
+    canViewVoluntary && ['voluntaryFunds', 'Quỹ tự nguyện'],
+    canViewApartments && buildingWide && ['apartments', 'Hồ sơ căn hộ'],
+    canViewChanges && !canApproveChanges && ['residenceChanges', 'Tạm trú, tạm vắng'],
+    ownHousehold && householdId && canViewHouseholds && ['family', 'Hộ gia đình'],
+    canManageUsers && !isAdminOnly && ['users', 'Quản lý tài khoản'],
+  ].filter(Boolean).map(([key, title]) => ({ key, title, to: ROUTES[key] }))
 
   const openHouseholdCount = isLoaded && loaded.mode === 'staff'
     ? loaded.households.filter((h) => !h.closedAt).length
     : 0
   const residentTotalCount = isLoaded && loaded.mode === 'staff' ? loaded.residents.length : 0
-  const pendingChangeTotal = isLoaded ? loaded.changePage?.totalElements || 0 : 0
+  const pendingChangeTotal = isLoaded
+    ? (ownHousehold ? loaded.pendingPage : loaded.changePage)?.totalElements ?? 0
+    : 0
+  const failed = (...keys) => isLoaded && keys.some((key) => loaded.failures.has(key))
+  const noUsers = !canManageUsers || failed('users')
+  const noBilling = !canViewBilling || failed('periods', 'invoices', 'openInvoices')
+  const noDirectory = !canViewApartments || !canViewResidents || !canViewHouseholds || !canViewChanges || !canViewOccupancies ||
+    failed('residents', 'memberLists', 'households', 'occupancies', 'approvedChangesForDir', 'apartments')
+  const noHouseholdBilling = noBilling || failed('feeTypes')
+  const noMaintenance = !canViewMaintenance || failed('maintenanceFunds')
+  const noPayments = !canViewPayments || failed('payments')
+  const dueLabel = residentSummary?.earliestDuePeriod
+    ? formatDate(residentSummary.earliestDuePeriod.period.dueDate)
+    : residentSummary?.totalOutstanding > 0n ? 'Chưa có hạn nộp' : 'Đã hoàn thành'
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={`Xin chào, ${user?.displayName || user?.username || 'Bạn'}!`}
-        description={
-          ownHousehold
-            ? 'Theo dõi thông tin cư trú, khoản thu và yêu cầu của hộ gia đình bạn.'
-            : isAdminOnly
-              ? 'Quản lý tài khoản người dùng, phân vai trò RBAC và kiểm soát truy cập hệ thống.'
-              : 'Các phân hệ tác nghiệp và số liệu vận hành được hiển thị theo quyền truy cập.'
-        }
-        actions={
-          shouldLoadData && (
+    <div className="overview">
+      <header className="overview-heading">
+        <div className="min-w-0">
+          <h1>Xin chào, {user?.displayName || user?.username || 'Bạn'}!</h1>
+          <p>{isAdminOnly ? 'Quản trị hệ thống' : `${roleName} · ${ownHousehold ? 'Hộ gia đình của bạn' : 'Toàn chung cư'}`}</p>
+        </div>
+        <div className="flex min-w-0 items-center gap-3">
+          {ownHousehold && householdId && (
+            <>
+              <label htmlFor="dashboard-household" className="sr-only">Hộ gia đình đang xem</label>
+              <select
+                id="dashboard-household"
+                className="form-control"
+                value={householdId}
+                onChange={(event) => setSelectedHousehold(event.target.value)}
+              >
+                {householdIds.map((id) => (
+                  <option key={id} value={id}>
+                    {isLoaded && loaded.mode === 'resident'
+                      ? formatHouseholdDisplayLabel(id, loaded.households, loaded.occupancies, loaded.apartments)
+                      : `Hộ ${id}`}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {shouldLoadData && (
             <button
               type="button"
-              className="btn btn-secondary inline-flex items-center gap-1.5"
+              className="btn btn-outline"
               onClick={() => setRefreshTick((v) => v + 1)}
               disabled={loading}
             >
               <RefreshIcon size={16} />
               <span>Làm mới</span>
             </button>
-          )
-        }
-      />
+          )}
+        </div>
+      </header>
 
       {ownHousehold && householdIds.length === 0 && (
         <p className="alert alert-info" role="status">
@@ -422,31 +335,39 @@ export default function HomePage() {
         </p>
       )}
 
-      {ownHousehold && residentSummary?.dueAlerts?.length > 0 && (
+      {isLoaded && loaded.failures.size > 0 && (
+        <p role="alert" className="alert alert-error">
+          Một số dữ liệu chưa tải được. Chọn “Làm mới” để thử lại.
+        </p>
+      )}
+
+      {ownHousehold && !noHouseholdBilling && residentSummary?.dueAlerts?.length > 0 && (
         <DueDateAlertBanner alerts={residentSummary.dueAlerts} />
       )}
 
       {/* Role-targeted KPI Strip */}
       {buildingWide && isAdminOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số quản trị hệ thống">
-          <StatCard label="Tổng tài khoản" value={loading ? '…' : adminStats.totalUsers} icon={UsersIcon} />
-          <StatCard label="Đang hoạt động" value={loading ? '…' : adminStats.activeUsers} icon={CheckCircleIcon} tone="success" />
-          <StatCard
-            label="Bị khóa / Vô hiệu"
+        <section className="overview-metrics" aria-label="Chỉ số quản trị hệ thống">
+          <OverviewMetric unavailable={noUsers} label="Tổng tài khoản" value={loading ? '…' : adminStats.totalUsers} icon={UsersIcon} />
+          <OverviewMetric unavailable={noUsers} label="Đang hoạt động" value={loading ? '…' : adminStats.activeUsers} icon={CheckCircleIcon} tone="success" />
+          <OverviewMetric
+            unavailable={noUsers}
+            label="Đã khóa"
             value={loading ? '…' : adminStats.lockedUsers}
             icon={ShieldCheckIcon}
             tone={adminStats.lockedUsers > 0 ? 'warning' : 'default'}
           />
-          <StatCard label="Vai trò hệ thống" value={loading ? '…' : adminStats.roleCount || 5} icon={ShieldCheckIcon} />
+          <OverviewMetric unavailable={!canReadRoles || failed('systemRoles')} label="Vai trò hệ thống" value={loading ? '…' : adminStats.roleCount} icon={ShieldCheckIcon} />
         </section>
       )}
 
       {buildingWide && isAuthorityOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số cư trú">
-          <StatCard label="Tổng nhân khẩu" value={loading ? '…' : residentTotalCount} icon={UsersIcon} />
-          <StatCard label="Đang thường trú" value={loading ? '…' : residenceBreakdown.permanent} icon={CheckCircleIcon} tone="success" />
-          <StatCard label="Đang tạm trú" value={loading ? '…' : residenceBreakdown.temporaryResidence} icon={CalendarIcon} />
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số cư trú">
+          <OverviewMetric unavailable={!canViewResidents || failed('residents')} label="Tổng nhân khẩu" value={loading ? '…' : residentTotalCount} icon={UsersIcon} />
+          <OverviewMetric unavailable={noDirectory} label="Đang thường trú" value={loading ? '…' : residenceBreakdown.permanent} icon={CheckCircleIcon} tone="success" />
+          <OverviewMetric unavailable={noDirectory} label="Đang tạm trú" value={loading ? '…' : residenceBreakdown.temporaryResidence} icon={CalendarIcon} />
+          <OverviewMetric
+            unavailable={noDirectory}
             label="Tạm vắng / Chuyển đi"
             value={loading ? '…' : residenceBreakdown.temporaryAbsence + residenceBreakdown.movedOut}
             icon={ApartmentIcon}
@@ -456,25 +377,29 @@ export default function HomePage() {
       )}
 
       {buildingWide && isAccountantOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số tài chính kế toán">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số tài chính kế toán">
+          <OverviewMetric
+            unavailable={noBilling}
             label={billingSummary.currentPeriod ? `Phải thu (${billingSummary.currentPeriod.code})` : 'Tổng phải thu'}
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalInvoiceAmount)}
             icon={ReceiptIcon}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={noBilling}
             label="Đã thu kỳ hiện tại"
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalPaid)}
             icon={CreditCardIcon}
             tone="success"
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={noBilling}
             label="Công nợ còn lại"
             value={loading ? '…' : formatMoney(billingSummary.reconciliation.totalOutstanding)}
             icon={CalendarIcon}
             tone={billingSummary.reconciliation.totalOutstanding > 0n ? 'warning' : 'default'}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={noMaintenance}
             label="Số dư Quỹ bảo trì"
             value={loading ? '…' : formatMoney(billingSummary.maintenanceSummary.totalBalance)}
             icon={WalletIcon}
@@ -483,24 +408,28 @@ export default function HomePage() {
       )}
 
       {buildingWide && !isAuthorityOnly && !isAccountantOnly && !isAdminOnly && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số điều hành chung cư">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số điều hành chung cư">
+          <OverviewMetric
+            unavailable={!canViewApartments || failed('apartments')}
             label="Căn hộ có cư trú"
             value={loading ? '…' : `${apartmentSummary.occupied}/${apartmentSummary.total}`}
             icon={ApartmentIcon}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={!canViewResidents || !canViewHouseholds || failed('households', 'residents')}
             label="Nhân khẩu / Hộ mở"
             value={loading ? '…' : `${residentTotalCount} / ${openHouseholdCount}`}
             icon={UsersIcon}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={!canViewChanges || !canApproveChanges || failed('changePage')}
             label="Đơn cư trú chờ duyệt"
             value={loading ? '…' : pendingChangeTotal}
             icon={CalendarIcon}
             tone={pendingChangeTotal > 0 ? 'warning' : 'default'}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={noBilling}
             label={billingSummary.currentPeriod ? `Đã thu (${billingSummary.currentPeriod.code})` : 'Đã thu kỳ này'}
             value={loading ? '…' : `${billingSummary.collectionPercent}%`}
             icon={ReceiptIcon}
@@ -510,72 +439,54 @@ export default function HomePage() {
       )}
 
       {ownHousehold && householdId && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số hộ gia đình">
-          <StatCard
+        <section className="overview-metrics" aria-label="Chỉ số hộ gia đình">
+          <OverviewMetric
+            unavailable={noBilling}
             label="Cần thanh toán"
             value={loading ? '…' : formatMoney(residentSummary?.totalOutstanding || 0n)}
             icon={ReceiptIcon}
             tone={(residentSummary?.totalOutstanding || 0n) > 0n ? 'warning' : 'success'}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={noHouseholdBilling}
             label="Hạn nộp gần nhất"
-            value={
-              loading
-                ? '…'
-                : residentSummary?.earliestDuePeriod
-                  ? formatDate(residentSummary.earliestDuePeriod.period.dueDate)
-                  : 'Đã hoàn thành'
-            }
+            value={loading ? '…' : dueLabel}
             icon={CalendarIcon}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={!canViewResidents || failed('members')}
             label="Thành viên hộ"
             value={loading ? '…' : residentSummary?.activeMemberCount || 0}
             icon={UsersIcon}
           />
-          <StatCard
+          <OverviewMetric
+            unavailable={!canViewChanges || failed('pendingPage')}
             label="Đơn biến động chờ duyệt"
-            value={loading ? '…' : residentSummary?.pendingChangeCount || 0}
+            value={loading ? '…' : pendingChangeTotal}
             icon={CheckCircleIcon}
           />
         </section>
       )}
 
       {/* Primary Two-Column Operational Workspace */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
-        <div className="flex flex-col gap-6">
-          {buildingWide && isAdminOnly && (
-            <section className="rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs" aria-labelledby="admin-scope-card-title">
-              <h2 id="admin-scope-card-title" className="text-base font-bold text-slate-900">
-                Quản trị hệ thống &amp; Phân quyền RBAC
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Vai trò Quản trị hệ thống tập trung quản lý tài khoản người dùng, phân vai trò và kiểm soát ma trận quyền hạn theo chuẩn tách bạch nhiệm vụ. Dữ liệu cư trú và nghiệp vụ thu phí thuộc phạm vi Ban quản trị và Kế toán.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {canManageUsers && (
-                  <Link to={ROUTES.users} className="btn btn-primary btn-sm no-underline">
-                    Mở Quản lý tài khoản
-                  </Link>
-                )}
-                {hasPermission('audit.read') && (
-                  <Link to={ROUTES.auditLogs} className="btn btn-secondary btn-sm no-underline">Nhật ký kiểm toán</Link>
-                )}
-              </div>
-            </section>
+      <div className="overview-content">
+        <div className="flex min-w-0 flex-col gap-5">
+          {buildingWide && isAdminOnly && !noUsers && (
+            <AccountOverview stats={adminStats} loading={loading} />
           )}
 
           {buildingWide && isAuthorityOnly && (
             <>
-              <ResidenceBreakdownCard
-                summary={residenceBreakdown}
-                apartmentSummary={apartmentSummary}
-                loading={loading}
-              />
-              {canViewChanges && (
+              {!noDirectory && (
+                <ResidenceBreakdownCard
+                  summary={residenceBreakdown}
+                  apartmentSummary={apartmentSummary}
+                  loading={loading}
+                />
+              )}
+              {canViewChanges && !failed('approvedChangesForDir') && (
                 <PendingResidenceChangesCard
-                  changes={isLoaded ? loaded.changePage?.content || [] : []}
-                  totalCount={pendingChangeTotal}
+                  changes={isLoaded ? loaded.approvedChangesForDir.slice(0, 5) : []}
                   mode="approved"
                   loading={loading}
                 />
@@ -585,15 +496,15 @@ export default function HomePage() {
 
           {buildingWide && !isAuthorityOnly && !isAdminOnly && (
             <>
-              {canViewBilling && (
+              {!noBilling && (
                 <BillingProgressCard
                   billingSummary={billingSummary}
                   loading={loading}
                   canGenerate={canGenerateInvoices}
-                  canRecordPayment={canRecordPayment}
+                  canRecordPayment={canRecordPayment && canViewPayments}
                 />
               )}
-              {canApproveChanges && (
+              {canApproveChanges && canViewChanges && !failed('changePage') && (
                 <PendingResidenceChangesCard
                   changes={isLoaded ? loaded.changePage?.content || [] : []}
                   totalCount={pendingChangeTotal}
@@ -601,11 +512,11 @@ export default function HomePage() {
                   loading={loading}
                 />
               )}
-              {canViewPayments && (
+              {!noPayments && (
                 <RecentPaymentsCard
                   paymentSummary={billingSummary.paymentSummary}
                   maintenanceSummary={billingSummary.maintenanceSummary}
-                  showMaintenance={canViewMaintenance}
+                  showMaintenance={!noMaintenance}
                   loading={loading}
                 />
               )}
@@ -614,15 +525,17 @@ export default function HomePage() {
 
           {ownHousehold && householdId && (
             <>
-              <ResidentHouseholdOverview
-                residentSummary={residentSummary}
-                loading={loading}
-                canReadInvoices={canViewBilling}
-              />
-              {canViewChanges && (
+              {!noHouseholdBilling && (
+                <ResidentHouseholdOverview
+                  residentSummary={residentSummary}
+                  loading={loading}
+                  canPay={hasPermission('payment-intent.create', scope)}
+                  showPayments={!noPayments}
+                />
+              )}
+              {canViewChanges && !failed('changePage') && (
                 <PendingResidenceChangesCard
                   changes={residentSummary?.recentChanges || []}
-                  totalCount={residentSummary?.pendingChangeCount || 0}
                   mode="household"
                   loading={loading}
                 />
@@ -631,54 +544,7 @@ export default function HomePage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <QuickActionsPanel links={quickLinks} />
-
-          <aside
-            className="flex flex-col gap-4 rounded-2xl border border-solid border-slate-200 bg-white p-5 shadow-xs"
-            aria-labelledby="account-scope-title"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="account-scope-title" className="text-base font-bold text-slate-900">
-                Tài khoản của bạn
-              </h2>
-              <StatusBadge tone="info">{ownHousehold ? 'Cư dân' : 'Nội bộ'}</StatusBadge>
-            </div>
-            <dl className="m-0 flex flex-col gap-3 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-slate-500">Vai trò</dt>
-                <dd className="m-0 font-semibold text-slate-900">{roleName}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-slate-500">Phạm vi</dt>
-                <dd className="m-0 font-semibold text-slate-900">
-                  {ownHousehold ? 'Hộ gia đình của bạn' : isAdminOnly ? 'Quản trị hệ thống' : 'Toàn chung cư'}
-                </dd>
-              </div>
-            </dl>
-            {ownHousehold && householdIds.length > 0 && (
-              <div>
-                <label htmlFor="dashboard-household" className="mb-1.5 block text-sm font-semibold">
-                  Hộ gia đình đang xem
-                </label>
-                <select
-                  id="dashboard-household"
-                  className="form-control block min-h-11 w-full"
-                  value={householdId}
-                  onChange={(event) => setSelectedHousehold(event.target.value)}
-                >
-                  {householdIds.map((id) => (
-                    <option key={id} value={id}>
-                      {isLoaded && loaded.mode === 'resident'
-                        ? formatHouseholdDisplayLabel(id, loaded.households, loaded.occupancies, loaded.apartments)
-                        : `Hộ ${id}`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </aside>
-        </div>
+        <QuickActionsPanel links={quickLinks} />
       </div>
     </div>
   )

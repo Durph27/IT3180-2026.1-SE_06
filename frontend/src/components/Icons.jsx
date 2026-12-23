@@ -1,11 +1,3 @@
-export function MoonLogoIcon({ className = '', size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-      <path d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 11.2335 21.9136 10.4871 21.751 9.77174C20.6725 11.1444 18.9959 12.0287 17.1066 12.0287C13.6844 12.0287 10.9103 9.25463 10.9103 5.83244C10.9103 3.94318 11.7946 2.26651 13.1673 1.18804C12.7836 1.06377 12.3957 2 12 2Z" fill="currentColor"/>
-    </svg>
-  )
-}
-
 export function UserIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
