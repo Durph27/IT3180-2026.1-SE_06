@@ -29,7 +29,12 @@ const { canAccess, hasRole, ROLE_PERMISSIONS } = await server.ssrLoadModule('/sr
 
 const NOV = { id: 'p-nov', code: 'KY-2026-11', startDate: '2026-11-01', endDate: '2026-11-30', snapshotDate: '2026-11-25', dueDate: '2026-12-10', status: 'ISSUED' }
 const DEC = { id: 'p-dec', code: 'KY-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', snapshotDate: '2026-12-20', dueDate: '2027-01-10', status: 'DRAFT' }
-const FEE_TYPES = [{ id: 'area', code: 'QL', name: 'Phí quản lý', basis: 'PER_M2', mandatory: true, active: true }]
+const FEE_TYPES = [
+  { id: 'area', code: 'QL', name: 'Phí quản lý', basis: 'PER_M2', mandatory: true, active: true },
+  // Billed from steps 3 and 4, so the price list in step 2 leaves them out.
+  { id: 'round', code: 'QUY_BAO_TRI', name: 'Phí bảo trì (theo đợt)', basis: 'PER_APARTMENT', mandatory: true, active: true },
+  { id: 'power', code: 'DIEN', name: 'Tiền điện', basis: 'ACTUAL', mandatory: true, active: true },
+]
 const AREA_RATE = { id: 'r-area', feeTypeId: 'area', vehicleType: null, unitPrice: '7000.00', effectiveFrom: '2026-01-01', effectiveTo: null }
 const OCCUPANCIES = [{ id: 'o1', householdId: 'hh-1', apartmentId: 'a1', validFrom: '2024-01-01', validTo: null }]
 const APARTMENTS = [{ id: 'a1', code: 'B1-0101', buildingId: 'b1', areaM2: '50.00' }]
@@ -71,7 +76,8 @@ function mockApi() {
       state.rounds = state.rounds.filter((row) => row.periodId !== 'p-dec')
       return respond(config, '', 204)
     }
-    if (/^GET \/fee-types\/[^/]+\/rates$/.test(key)) return respond(config, page(state.rates))
+    const ratesOf = key.match(/^GET \/fee-types\/([^/]+)\/rates$/)
+    if (ratesOf) return respond(config, page(state.rates.filter((row) => row.feeTypeId === ratesOf[1])))
     const periodId = config.params?.periodId
     const lists = {
       'GET /billing-periods': state.periods, 'GET /fee-types': FEE_TYPES,
@@ -148,6 +154,10 @@ test('a new month asks only for the month and the due date, then goes on to the 
   assert.match(currentStep(), /Bước 2: .*Phí định kỳ/)
   assert.match(container.textContent, /Giá áp dụng tháng/)
   assert.match(container.textContent, /Giá đã đúng, tiếp tục/)
+  await settle()
+  const table = container.querySelector('#fee-price-caption').closest('table')
+  assert.match(table.textContent, /Phí quản lý/)
+  assert.doesNotMatch(table.textContent, /Phí bảo trì|Tiền điện/)
 })
 
 test('draft bills that no longer match the price list must be generated again before sending', async () => {
@@ -206,7 +216,7 @@ test('maintenance and utility bills are separate steps, and the fund lives in st
   state.periods = [NOV, DEC]
   // The old "Quỹ bảo trì" link lands on step 3 of the newest draft with the fund open.
   const container = await mount('/khoan-thu?buoc=3&so-quy=1')
-  assert.match(currentStep(), /Bước 3: .*Phí bảo trì/)
+  assert.match(currentStep(), /Bước 3: .*Phí phát sinh/)
   assert.match(container.textContent, /Thu bảo trì tháng 12\/2026/)
   assert.match(container.textContent, /Chưa có quỹ bảo trì/)
   assert.ok(button('Tạo quỹ bảo trì'))
@@ -216,5 +226,5 @@ test('maintenance and utility bills are separate steps, and the fund lives in st
   assert.match(container.textContent, /Hóa đơn điện nước/)
   await click(button('Tiếp tục: Phiếu báo phí'))
   assert.match(currentStep(), /Bước 5: .*Phiếu báo phí/)
-  assert.match(stepper().textContent, /Bước 3: Phí bảo trì.*đã xong.*Bước 4: Điện nước.*đã xong/)
+  assert.match(stepper().textContent, /Bước 3: Phí phát sinh.*đã xong.*Bước 4: Điện nước.*đã xong/)
 })

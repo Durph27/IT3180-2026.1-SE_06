@@ -24,7 +24,7 @@ const orEmpty = (allowed, load) => (allowed ? load() : Promise.resolve([]))
 
 /**
  * "Thu phí" for staff: the list of billing periods, and for one period the five steps
- * Đợt thu → Phí định kỳ → Phí bảo trì → Điện nước → Phiếu báo phí. The period and the step live in the
+ * Đợt thu → Phí định kỳ → Phí phát sinh → Điện nước → Phiếu báo phí. The period and the step live in the
  * address (?ky=KY-2026-12&buoc=3), so Back, a refresh or a shared link land on the same screen.
  */
 export default function FeeWorkflow() {

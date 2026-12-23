@@ -19,7 +19,7 @@ function Marker({ number, state, current }) {
 /**
  * The progress bar at the top of "Thu phí". Each step shows its number, its name and its state in
  * words, not only in colour; the current one is announced with aria-current="step". On a phone it
- * collapses to "Bước 3/5 · Phí bảo trì" so the names never wrap into a column.
+ * collapses to "Bước 3/5 · Phí phát sinh" so the names never wrap into a column.
  */
 export default function WorkflowStepper({ current, states, onSelect }) {
   const active = WORKFLOW_STEPS.find((step) => step.number === current)
